@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Project YT — AI Video Studio</title>
+<style>
+:root{
+  --bg:#070a12; --bg2:#0b101d; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
+  --tx:#e8edf7; --tx2:#9aa7bd; --tx3:#5f6c84;
+  --acc:#7c5cff; --acc2:#22d3ee; --ok:#34d399; --warn:#fbbf24; --err:#f87171; --gray:#64748b;
+  --grad:linear-gradient(135deg,#7c5cff 0%,#22d3ee 100%);
+  --r:18px; --rs:12px;
+  --shadow:0 18px 50px -18px rgba(0,0,0,.65);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{height:100%;background:var(--bg);color:var(--tx);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;
+  background-image:radial-gradient(1100px 500px at 85% -10%,rgba(124,92,255,.16),transparent 60%),
+                   radial-gradient(900px 500px at -10% 30%,rgba(34,211,238,.10),transparent 55%);
+  background-attachment:fixed;overflow-x:hidden}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#232b3f;border-radius:9px}
+::-webkit-scrollbar-track{background:transparent}
+a{color:var(--acc2);text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--tx);background:rgba(0,0,0,.28);border:1px solid var(--line);
+  border-radius:11px;padding:10px 12px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%239aa7bd' stroke-width='2' fill='none'/></svg>");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+::placeholder{color:var(--tx3)}
+
+/* ---------- layout ---------- */
+#app{max-width:1120px;margin:0 auto;padding:0 16px calc(84px + env(safe-area-inset-bottom))}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:12px 2px;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);background:linear-gradient(var(--bg) 60%,transparent)}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;
+  box-shadow:0 6px 18px -4px rgba(124,92,255,.55)}
+.logo svg{width:20px;height:20px}
+.brand{font-weight:800;font-size:17px;letter-spacing:.2px}
+.brand small{display:block;font-weight:500;font-size:10.5px;color:var(--tx3);letter-spacing:.4px}
+.topbar .spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12.5px;
+  background:var(--panel);border:1px solid var(--line);color:var(--tx2)}
+.resource-pill{display:flex;align-items:center;gap:9px;padding:5px 9px;border-radius:11px;
+  background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--tx2);font-size:10px;line-height:1.2}
+.resource-pill .rv{display:block;color:var(--tx);font-size:11.5px;font-weight:700;white-space:nowrap}
+.resource-pill .rk{display:block;color:var(--tx3);font-size:9px;margin-top:1px;letter-spacing:.2px}
+@media(max-width:520px){.resource-pill{gap:6px;padding:5px 7px}.resource-pill .rv{font-size:10.5px}.resource-pill .rk{font-size:8px}}
+@media(max-width:420px){
+  .brand small{display:none}
+  .resource-pill .rk{display:none}
+  .resource-pill{gap:7px}
+  #srvPill{padding:6px 8px}
+  #srvLabel{display:none}
+}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--gray)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+.view{display:none;animation:fade .28s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------- cards ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow)}
+.card h2{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+.card h2 .hint{font-weight:400;font-size:12px;color:var(--tx3)}
+.grid{display:grid;gap:14px}
+.grid.c2{grid-template-columns:1fr 1fr}
+@media(max-width:760px){.grid.c2{grid-template-columns:1fr}}
+
+/* ---------- hero ---------- */
+.hero{text-align:center;padding:26px 8px 8px}
+.hero h1{font-size:clamp(26px,6vw,40px);font-weight:800;letter-spacing:-.5px;
+  background:linear-gradient(100deg,#fff 20%,#b8a6ff 55%,#6ee7f5 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--tx2);margin-top:8px;font-size:14.5px;max-width:560px;margin-inline:auto}
+.hero .chips{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.chip{font-size:11.5px;padding:5px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--tx2)}
+
+/* ---------- upload zone ---------- */
+.drop{border:1.6px dashed var(--line2);border-radius:var(--r);padding:34px 18px;text-align:center;
+  cursor:pointer;transition:.2s;background:rgba(255,255,255,.02)}
+.drop:hover,.drop.over{border-color:var(--acc);background:rgba(124,92,255,.07)}
+.drop .ico{width:52px;height:52px;margin:0 auto 10px;border-radius:16px;background:var(--grad);
+  display:grid;place-items:center;box-shadow:0 10px 26px -8px rgba(124,92,255,.6)}
+.drop .big{font-weight:700;font-size:15px}
+.drop .sub{color:var(--tx3);font-size:12.5px;margin-top:4px}
+.filebar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--rs);
+  background:var(--panel2);border:1px solid var(--line);margin-top:12px}
+.filebar .fname{font-weight:600;font-size:13.5px;word-break:break-all}
+.filebar .meta{color:var(--tx2);font-size:12px}
+.wave{display:flex;align-items:flex-end;gap:2px;height:26px;flex:1;min-width:60px}
+.wave i{flex:1;background:var(--grad);border-radius:2px;opacity:.75;height:30%}
+.mini-btn{padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+  font-size:12px;color:var(--tx2);white-space:nowrap}
+.mini-btn:hover{color:var(--tx);border-color:var(--line2)}
+
+/* ---------- segmented / chips ---------- */
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{padding:9px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);
+  font-size:13px;color:var(--tx2);display:flex;align-items:center;gap:8px;transition:.15s}
+.seg button.on{background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(34,211,238,.16));
+  border-color:var(--acc);color:#fff;box-shadow:0 0 0 1px rgba(124,92,255,.35) inset}
+.seg button:hover{border-color:var(--line2)}
+.ratio{width:20px;height:16px;border:1.4px solid currentColor;border-radius:3px;display:inline-block}
+.ratio.r169{width:22px;height:13px}.ratio.r916{width:13px;height:22px}.ratio.r11{width:16px;height:16px}
+.field{margin-top:16px}
+.field label{display:block;font-size:12px;color:var(--tx2);font-weight:600;margin-bottom:7px;letter-spacing:.3px}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:13px;
+  font-weight:700;font-size:14px;background:var(--panel2);border:1px solid var(--line2);transition:.18s}
+.btn:hover{transform:translateY(-1px);border-color:var(--tx3)}
+.btn.primary{background:var(--grad);border:none;color:#fff;box-shadow:0 10px 30px -8px rgba(124,92,255,.65)}
+.btn.primary:disabled{opacity:.45;box-shadow:none;transform:none;cursor:not-allowed}
+.btn.danger{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.4);color:var(--err)}
+.btn.sm{padding:8px 13px;font-size:12.5px;border-radius:10px}
+.btn.wide{width:100%}
+
+
+/* ---------- download asset decision checklist ---------- */
+.download-review{border-color:rgba(124,92,255,.42);background:linear-gradient(145deg,rgba(124,92,255,.10),rgba(255,255,255,.025))}
+.review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.review-total{padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.18);min-width:0}
+.review-total .num{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.review-total .lbl{font-size:11px;color:var(--tx3);margin-top:2px}
+.review-group{border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden;background:rgba(0,0,0,.12)}
+.review-group summary{display:flex;align-items:center;gap:9px;justify-content:space-between;padding:12px 13px;cursor:pointer;list-style:none;font-weight:750}
+.review-group summary::-webkit-details-marker{display:none}
+.review-group summary .count{font-size:12px;color:var(--tx2);font-weight:650}
+.review-list{padding:0 10px 8px}
+.asset-review-row{display:flex;gap:9px;align-items:flex-start;padding:10px 3px;border-top:1px solid rgba(255,255,255,.055)}
+.asset-check{width:22px;height:22px;flex:0 0 22px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:7px;font-size:13px;font-weight:900;margin-top:1px;color:var(--tx3)}
+.asset-check.found{color:var(--ok);background:rgba(52,211,153,.10);border-color:rgba(52,211,153,.35)}
+.asset-review-main{min-width:0;flex:1}
+.asset-query{font-size:12.5px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+.asset-source{font-size:11px;color:var(--tx3);margin-top:3px;overflow-wrap:anywhere}
+.asset-missing{font-size:11px;color:var(--warn);margin-top:3px}
+.asset-state{font-size:9.5px;letter-spacing:.35px;font-weight:800;color:var(--tx3);padding-top:4px;white-space:nowrap}
+.asset-state.found{color:var(--ok)}
+.asset-state.removed{color:var(--warn)}
+.review-audio-preview{display:block;width:min(100%,380px);height:42px;margin-top:8px}
+.review-video-preview{display:block;width:min(100%,520px);max-height:260px;background:#000;border-radius:9px;margin-top:9px;object-fit:contain}
+.asset-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.asset-review-actions .btn{font-size:11px;padding:6px 10px;min-height:30px}
+.review-note{font-size:12px;color:var(--tx2);margin-top:12px;line-height:1.5}
+.review-note.warn{color:var(--warn)}
+.review-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.review-actions .btn{flex:1;min-width:145px}
+@media(max-width:420px){.review-summary{gap:5px}.review-total{padding:8px}.review-total .num{font-size:16px}.review-total .lbl{font-size:10px}.asset-state{font-size:8px}}
+
+/* ---------- projects ---------- */
+.pcards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;cursor:pointer;
+  transition:.18s;position:relative;overflow:hidden}
+.pcard:hover{border-color:var(--line2);transform:translateY(-2px)}
+.pcard .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pcard h3{font-size:14.5px;font-weight:700;word-break:break-word}
+.pcard .badge{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;letter-spacing:.4px;white-space:nowrap}
+.badge.running{background:rgba(34,211,238,.15);color:var(--acc2)}
+.badge.done{background:rgba(52,211,153,.15);color:var(--ok)}
+.badge.failed{background:rgba(248,113,113,.16);color:var(--err)}
+.badge.paused{background:rgba(251,191,36,.15);color:var(--warn)}
+.badge.created{background:rgba(154,167,189,.14);color:var(--tx2)}
+.badge.cancelled{background:rgba(100,116,139,.25);color:var(--tx2)}
+.pcard .meta{color:var(--tx2);font-size:12px;margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px}
+.pcard .meta b{color:var(--tx)}
+.pbar{height:6px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:14px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--grad);border-radius:99px;transition:width .5s ease}
+.pactions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+
+/* ---------- project detail ---------- */
+.phead .statusline{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--tx2);font-size:13px}
+.statchips{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--rs);padding:12px}
+.stat .v{font-size:19px;font-weight:800}
+.stat .k{font-size:11px;color:var(--tx3);margin-top:2px;letter-spacing:.3px}
+.stages{margin-top:6px}
+.stage{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;margin-top:8px;
+  background:var(--panel);border:1px solid var(--line)}
+.stage .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+.stage .nm{font-size:13.5px;font-weight:600}
+.stage .det{font-size:11.5px;color:var(--tx3);margin-top:1px}
+.stage .tm{margin-left:auto;font-size:11.5px;color:var(--tx3);white-space:nowrap}
+.download-parts{display:grid;gap:8px;margin-top:10px;min-width:0}
+.download-part{padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.download-part-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.download-part-name{font-size:12px;font-weight:650}
+.download-part-state{font-size:10.5px;color:var(--tx3);white-space:nowrap}
+.download-part-count{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;margin-top:4px}
+.download-part-count span{font-size:10.5px;font-weight:450;color:var(--tx3);margin-left:7px}
+.download-part-meter{display:grid;grid-template-columns:46px minmax(0,1fr) 30px;gap:7px;align-items:center;margin-top:6px;font-size:10px;color:var(--tx3)}
+.download-part-track{height:4px;background:rgba(148,163,184,.16);border-radius:99px;overflow:hidden}
+.download-part-fill{height:100%;width:0;background:var(--acc2);border-radius:99px;transition:width .22s ease}
+.download-part.complete .download-part-fill{background:var(--ok)}
+.download-part.partial .download-part-fill{background:var(--warn)}
+.download-part.running,.download-part.finding,.download-part.downloading{border-color:rgba(34,211,238,.35)}
+.download-part.running .download-part-state,.download-part.finding .download-part-state,.download-part.downloading .download-part-state{color:var(--acc2)}
+@media(max-width:520px){.download-part{padding:8px}.download-part-count{font-size:13px}.download-part-meter{grid-template-columns:39px minmax(0,1fr) 27px;gap:5px}}
+.stage.done .ic{background:rgba(52,211,153,.14);color:var(--ok)}
+.stage.running .ic{background:rgba(34,211,238,.14);color:var(--acc2);animation:pulse 1.6s infinite}
+.stage.failed .ic{background:rgba(248,113,113,.14);color:var(--err)}
+.stage.pending .ic{background:rgba(154,167,189,.1);color:var(--tx3)}
+.stage.repairing .ic{background:rgba(251,191,36,.15);color:var(--warn)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,211,238,.4)}50%{box-shadow:0 0 0 7px rgba(34,211,238,0)}}
+.grouphead{display:flex;align-items:center;gap:8px;margin:20px 2px 4px;color:var(--tx3);font-size:11px;
+  font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
+
+/* ---------- activity feed ---------- */
+.feed{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:2px}
+.fitem{display:flex;gap:10px;align-items:flex-start;font-size:12.8px;padding:8px 10px;border-radius:10px;
+  background:rgba(255,255,255,.028);border:1px solid transparent}
+.fitem:hover{border-color:var(--line)}
+.fitem .t{color:var(--tx3);font-size:11px;white-space:nowrap;padding-top:1.5px}
+.fitem .msg{color:var(--tx2)}
+.fitem .msg b{color:var(--tx)}
+.fitem.hl{border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.05)}
+.fitem.warn{border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.05)}
+.fitem.err{border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.06)}
+
+/* ---------- result ---------- */
+.videobox{position:relative;border-radius:var(--r);overflow:hidden;background:#000;border:1px solid var(--line)}
+.videobox video{width:100%;display:block;max-height:60vh;object-fit:contain;background:#000}
+.resultgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+
+/* ---------- settings ---------- */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px}
+.tabs button{padding:9px 16px;border-radius:11px;font-size:13px;font-weight:600;color:var(--tx2);
+  background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+.tabs button.on{background:var(--panel2);color:#fff;border-color:var(--line2)}
+.ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.ptabs button{padding:7px 13px;border-radius:10px;font-size:12.5px;color:var(--tx2);background:var(--panel);
+  border:1px solid var(--line)}
+.ptabs button.on{color:#fff;border-color:var(--acc);background:rgba(124,92,255,.14)}
+.provider{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:var(--r);
+  background:var(--panel);border:1px solid var(--line);margin-top:12px}
+.provider .row1{display:flex;align-items:center;gap:10px}
+.provider .pname{font-weight:700;font-size:14px}
+.provider .ptype{font-size:11px;color:var(--tx3)}
+.provider .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.led{width:10px;height:10px;border-radius:99px;background:var(--gray);flex:none}
+.led.ok{background:var(--ok);box-shadow:0 0 10px rgba(52,211,153,.8)}
+.led.degraded{background:var(--warn);box-shadow:0 0 10px rgba(251,191,36,.7)}
+.led.broken{background:var(--err);box-shadow:0 0 10px rgba(248,113,113,.7)}
+.scraper{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--rs);
+  background:var(--panel);border:1px solid var(--line);margin-top:8px}
+.scraper .sn{font-weight:600;font-size:13.5px;flex:1}
+.scraper .sm{font-size:11.5px;color:var(--tx3)}
+
+.source-health-list{display:grid;gap:6px;margin-top:8px}
+.source-health-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.018);min-width:0}
+.source-health-row .source-name{font-size:12.5px;font-weight:700;min-width:88px}
+.source-health-row .source-detail{font-size:10.5px;color:var(--tx3);line-height:1.4;min-width:0;flex:1}
+.source-health-row .source-state{font-size:9px;font-weight:800;letter-spacing:.45px;white-space:nowrap}
+.led.working{background:var(--ok);box-shadow:0 0 8px rgba(52,211,153,.65)}
+.led.blocked{background:var(--err);box-shadow:0 0 8px rgba(248,113,113,.65)}
+.led.disabled{background:var(--gray);opacity:.7}
+.source-health-summary{font-size:10.5px;color:var(--tx3);margin:5px 0 8px}
+.tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;letter-spacing:.5px}
+.tag.synth{background:rgba(34,211,238,.12);color:var(--acc2)}
+.sumrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-top:12px}
+.sumbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--rs);padding:10px;text-align:center}
+.sumbox .v{font-size:17px;font-weight:800}
+.sumbox .k{font-size:10.5px;color:var(--tx3)}
+
+/* ---------- toggle ---------- */
+.tgl{position:relative;width:44px;height:24px;border-radius:99px;background:rgba(255,255,255,.12);
+  transition:.2s;flex:none;border:1px solid var(--line)}
+.tgl::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:99px;
+  background:#fff;transition:.2s}
+.tgl.on{background:var(--acc)}
+.tgl.on::after{left:22px}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;z-index:90;background:rgba(4,6,12,.72);backdrop-filter:blur(8px);
+  display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:#0d1322;border:1px solid var(--line2);
+  border-bottom:none;border-radius:24px 24px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom));
+  box-shadow:var(--shadow);animation:up .3s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h3{font-size:17px;margin-bottom:16px}
+.sheet .frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.sheet .frow{grid-template-columns:1fr}}
+.sheet .actions{display:flex;gap:10px;margin-top:18px}
+.sheet .actions .btn{flex:1}
+
+/* ---------- bottom nav ---------- */
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:60;display:flex;justify-content:center;
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.nav .bar{display:flex;gap:4px;background:rgba(10,14,24,.86);backdrop-filter:blur(18px);
+  border:1px solid var(--line2);border-radius:20px;padding:6px;box-shadow:var(--shadow)}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 18px;border-radius:14px;
+  font-size:10px;color:var(--tx3);transition:.15s}
+.nav button svg{width:21px;height:21px}
+.nav button.on{color:#fff;background:var(--panel2)}
+.nav button.on svg{filter:drop-shadow(0 0 6px rgba(124,92,255,.8))}
+
+/* ---------- toast ---------- */
+#toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100;display:flex;
+  flex-direction:column;gap:8px;width:min(92vw,420px)}
+.toast{padding:11px 16px;border-radius:13px;background:#12192b;border:1px solid var(--line2);
+  box-shadow:var(--shadow);font-size:13px;animation:up .25s ease}
+.toast.ok{border-color:rgba(52,211,153,.5)} .toast.err{border-color:rgba(248,113,113,.5)}
+
+/* ---------- misc ---------- */
+.spinner{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.2);border-top-color:#fff;
+  border-radius:99px;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.logs{background:#060a13;border:1px solid var(--line);border-radius:var(--rs);padding:12px;font:12px/1.65 ui-monospace,Menlo,Consolas,monospace;
+  max-height:420px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:#93a4c4}
+.empty{text-align:center;color:var(--tx3);padding:36px 12px;font-size:13.5px}
+.empty svg{width:44px;height:44px;opacity:.5;margin-bottom:10px}
+.section-title{font-size:13px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:var(--tx3);margin:26px 2px 4px}
+table.usage{width:100%;border-collapse:collapse;font-size:12px}
+table.usage th{text-align:left;color:var(--tx3);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.usage td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.05);color:var(--tx2)}
+.usage-scroll{overflow-x:auto}
+kbd{background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:1px 7px;font-size:12px;
+  font-family:ui-monospace,monospace}
+@media(max-width:760px){
+  .topbar,.card,.modal,.nav .bar{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .topbar{background:var(--bg)}
+  .card{background:var(--bg2)}
+}
+@media(min-width:900px){
+  .nav .bar{border-radius:22px}
+}
+.review-image-preview{display:block;width:100%;max-width:520px;max-height:260px;object-fit:contain;background:#080b10;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M4 5h11l5 5v9H4z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M9 15l3-4 2 2 3-4" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="brand">Project YT<small>AI VIDEO STUDIO</small></div>
+  <div class="spacer"></div>
+  <div class="resource-pill" id="resourcePill" title="Live Project YT process RAM and runtime storage">
+    <div><span class="rv" id="ramValue">RAM —</span><span class="rk">Project YT RAM</span></div>
+    <div><span class="rv" id="storageValue">—</span><span class="rk">YT storage</span></div>
+  </div>
+  <div class="pill" id="srvPill"><span class="dot ok" id="srvDot"></span><span id="srvLabel">localhost</span></div>
+</div>
+
+<div id="app">
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view active" id="view-dash">
+    <div class="hero">
+      <h1>Turn narration into cinematic video</h1>
+      <p>Upload audio, pick a style and aspect ratio — the pipeline transcribes every word, plans scenes,
+         sources footage, syncs visuals to your voice, mixes audio and renders a finished video.</p>
+      <div class="chips">
+        <span class="chip">Word-level sync</span><span class="chip">Parallel media APIs</span>
+        <span class="chip">Automatic provider failover</span><span class="chip">Resumable long-form</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>New video <span class="hint">audio + style + aspect ratio</span></h2>
+
+      <div class="drop" id="dropZone">
+        <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5l5 5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
+        <div class="big">Drop narration audio here</div>
+        <div class="sub">or tap to browse · mp3, wav, m4a, ogg, flac, aac · up to 500 MB</div>
+        <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.opus,.mp4,.webm" hidden>
+      </div>
+
+      <div id="fileBar" class="filebar" style="display:none">
+        <div style="flex:1;min-width:0">
+          <div class="fname" id="fileName">—</div>
+          <div class="meta" id="fileMeta">—</div>
+        </div>
+        <div class="wave" id="fileWave"></div>
+        <button class="mini-btn" id="fileClear">Remove</button>
+      </div>
+
+      <div class="field">
+        <label>VISUAL STYLE</label>
+        <div class="seg" id="styleSeg">
+          <button data-style="cinematic">🎬 Cinematic</button>
+          <button data-style="documentary">🎙️ Documentary</button>
+          <button data-style="tech">⚡ Tech</button>
+          <button data-style="nature">🌿 Nature</button>
+          <button data-style="vlog">📱 Vlog</button>
+          <button data-style="moody">🌑 Moody</button>
+          <button data-style="horror">🕯️ Horror</button>
+          <button data-style="motivation">🔥 Motivation</button>
+        </div>
+        <input type="text" id="customStyle" placeholder="…or describe your own style (e.g. 'warm travel journal')"
+               style="margin-top:10px">
+      </div>
+
+      <div class="grid c2">
+        <div class="field">
+          <label>ASPECT RATIO</label>
+          <div class="seg" id="aspectSeg">
+            <button data-aspect="16:9"><span class="ratio r169"></span> 16:9</button>
+            <button data-aspect="9:16"><span class="ratio r916"></span> 9:16</button>
+            <button data-aspect="1:1"><span class="ratio r11"></span> 1:1</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:20px">
+        <label style="display:flex;align-items:center;gap:8px">
+          MEDIA API STATUS
+          <span class="spacer" style="flex:1"></span>
+          <button class="mini-btn" id="srcRefreshBtn">⟳ Test APIs</button>
+        </label>
+        <div style="color:var(--tx3);font-size:11.5px;margin:2px 0 10px">
+          API-only discovery. All healthy independent providers are queried automatically; quota-limited providers cool down and are skipped.
+        </div>
+        <div id="srcApiStatus" class="source-health-list"></div>
+        <div class="grouphead">LLM providers</div><div id="srcLlm" class="ptabs" style="margin-top:0"></div>
+        <div id="srcLoading" style="color:var(--tx3);font-size:11.5px;margin-top:6px">Loading API status…</div>
+      </div>
+
+      <div class="field" style="margin-top:20px">
+        <button class="btn primary wide" id="generateBtn" disabled>
+          <span id="genSpinner" class="spinner" style="display:none"></span>
+          <span id="genLabel">Generate video</span>
+        </button>
+        <div style="text-align:center;color:var(--tx3);font-size:11.5px;margin-top:10px" id="genHint">
+          Upload audio to begin — generation runs in the background; you can close the browser.
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Recent projects</div>
+    <div class="pcards" id="recentProjects"></div>
+  </section>
+
+  <!-- ============ PROJECTS ============ -->
+  <section class="view" id="view-projects">
+    <div style="display:flex;align-items:center;gap:10px;margin:18px 0 14px">
+      <h1 style="font-size:22px;font-weight:800">Projects</h1>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn sm" onclick="location.hash='#/'">+ New video</button>
+    </div>
+    <div class="pcards" id="allProjects"></div>
+    <div class="empty" id="projectsEmpty" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h11l5 5v9H4z" stroke="currentColor" stroke-width="1.6"/></svg><br>
+      No projects yet — create your first video from the dashboard.
+    </div>
+  </section>
+
+  <!-- ============ PROJECT DETAIL ============ -->
+  <section class="view" id="view-project">
+    <div class="phead" style="margin:18px 0 10px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="btn sm" onclick="location.hash='#/projects'">← Back</button>
+        <h1 style="font-size:20px;font-weight:800;word-break:break-word" id="pdTitle">Project</h1>
+      </div>
+      <div class="statusline"><span class="dot" id="pdDot"></span><span id="pdStatus">—</span></div>
+      <div class="statchips" id="pdStats"></div>
+    </div>
+
+    <div class="ptabs" id="pdTabs">
+      <button data-tab="progress" class="on">Live progress</button>
+      <button data-tab="activity">Activity</button>
+      <button data-tab="logs">Logs</button>
+      <button data-tab="result">Result</button>
+    </div>
+
+    <div id="pdTab-progress">
+
+      <div class="card download-review" id="downloadReviewCard" style="display:none;margin-top:14px">
+        <h2>Review selected API assets <span class="hint">before timeline</span></h2>
+        <p class="review-note" id="downloadReviewIntro">Checking which planned assets were found…</p>
+        <div class="review-summary" id="downloadReviewTotals"></div>
+        <div id="downloadReviewGroups"></div>
+        <p class="review-note" id="downloadReviewNotice"></p>
+        <div class="review-actions">
+          <button class="btn primary" id="downloadReviewProceed" onclick="submitDownloadReview('proceed')">✓ Proceed to timeline</button>
+          <button class="btn" id="downloadReviewRetry" onclick="submitDownloadReview('retry')">↻ Retry missing assets</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2>Pipeline</h2><span id="pdPct" style="font-weight:800;color:var(--acc2)">0%</span>
+        </div>
+        <div class="pbar" style="margin:12px 0 4px"><i id="pdBar" style="width:0%"></i></div>
+        <div class="stages" id="pdStages"></div>
+      </div>
+    </div>
+
+    <div id="pdTab-activity" style="display:none">
+      <div class="card" style="margin-top:14px">
+        <h2>Activity <span class="hint">live action &amp; decision summary</span></h2>
+        <div class="feed" id="pdFeed" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div id="pdTab-logs" style="display:none">
+      <div class="card" style="margin-top:14px">
+        <h2>Pipeline logs</h2>
+        <div class="logs" id="pdLogs" style="margin-top:10px">Loading…</div>
+      </div>
+    </div>
+
+    <div id="pdTab-result" style="display:none">
+      <div class="card" style="margin-top:14px">
+        <h2>Final video</h2>
+        <div class="videobox" style="margin-top:12px">
+          <video id="pdVideo" controls preload="metadata"></video>
+        </div>
+        <div class="resultgrid" id="pdResultGrid"></div>
+        <div id="pdPoster" style="margin-top:10px;display:none">
+          <div class="grouphead">Poster</div>
+          <img id="pdPosterImg" style="width:100%;max-width:360px;border-radius:12px;border:1px solid var(--line)">
+        </div>
+        <div class="actions" style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+          <a class="btn primary sm" id="pdDownload" download>⬇ Download MP4</a>
+          <a class="btn sm" id="pdReport" target="_blank">📄 Final report</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="view" id="view-settings">
+    <h1 style="font-size:22px;font-weight:800;margin:18px 0 4px">Settings</h1>
+    <div class="tabs" id="setTabs">
+      <button data-tab="llm" class="on">LLM Providers</button>
+      <button data-tab="sources">Media APIs</button>
+      <button data-tab="system">System</button>
+    </div>
+
+    <!-- providers -->
+    <div id="setTab-llm">
+      <div style="display:flex;align-items:center;gap:10px;margin-top:14px">
+        <h2 style="font-size:15px;font-weight:700">API providers</h2>
+        <div class="spacer" style="flex:1"></div>
+        <button class="btn primary sm" id="addProviderBtn">+ Add provider</button>
+      </div>
+      <p style="color:var(--tx3);font-size:12px;margin-top:4px">
+        LLM providers remain separate from media APIs. On temporary failures the manager
+        automatically fails over to the next configured provider.
+      </p>
+      <div id="providerList"></div>
+    </div>
+
+    <div id="setTab-sources" style="display:none">
+      <div class="card" style="margin-top:14px">
+        <h2>Media API credentials</h2>
+        <p class="muted" style="margin-top:5px">Paste your API keys here. They are sent directly to this phone and stored in the protected secrets file. Values are never shown again, included in status, or written to logs. Leave a field blank to keep the existing saved key unchanged.</p>
+        <div class="grouphead">Stock footage</div>
+        <div class="grid c2">
+          <div class="field"><label>PEXELS — KEY 1</label><input id="apiPexels1" type="password" autocomplete="new-password" placeholder="Paste Pexels API key"></div>
+          <div class="field"><label>PIXABAY — KEY 1</label><input id="apiPixabay1" type="password" autocomplete="new-password" placeholder="Paste Pixabay API key"></div>
+          <div class="field"><label>PIXABAY — KEY 2</label><input id="apiPixabay2" type="password" autocomplete="new-password" placeholder="Optional second key"></div>
+          <div class="field"><label>PIXABAY — KEY 3</label><input id="apiPixabay3" type="password" autocomplete="new-password" placeholder="Optional third key"></div>
+          <div class="field"><label>COVERR — KEY 1</label><input id="apiCoverr1" type="password" autocomplete="new-password" placeholder="Paste Coverr API key"></div>
+        </div>
+        <div class="grouphead">Sound effects and music</div>
+        <div class="grid c2">
+          <div class="field"><label>SOUNDZA — KEY 1</label><input id="apiSoundza1" type="password" autocomplete="new-password" placeholder="Paste Soundza API key"></div>
+          <div class="field"><label>SOUNDZA — KEY 2</label><input id="apiSoundza2" type="password" autocomplete="new-password" placeholder="Optional second key"></div>
+          <div class="field"><label>FREESOUND — KEY 1</label><input id="apiFreesound1" type="password" autocomplete="new-password" placeholder="Paste Freesound API key"></div>
+          <div class="field"><label>FREESOUND — KEY 2</label><input id="apiFreesound2" type="password" autocomplete="new-password" placeholder="Optional second key"></div>
+        </div>
+        <p class="muted">Freesound uses its API key for search and high-quality preview MP3s. Its app/client ID is not needed for this flow; downloading original files requires a separate OAuth2 grant.</p>
+        <p class="muted">Quota protection: a 429 response pauses that provider and triggers fallback to another provider. Duplicate keys are not retried to bypass shared account limits; alternate credentials are tried only after authentication is rejected.</p>
+        <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn primary sm" id="saveMediaKeys">Save API keys securely</button>
+          <button class="btn sm" id="settingsSourceRefresh">⟳ Test all 9 credentials</button>
+        </div>
+        <div id="mediaKeySaveStatus" class="muted" style="margin-top:8px"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h2>Live API health</h2><div class="spacer" style="flex:1"></div>
+        </div>
+        <p class="muted" style="margin-top:5px">Status is based on direct official API requests. Rate-limited providers display a cooldown; credentials are never exposed.</p>
+        <div class="grouphead">Stock footage APIs</div><div id="settingsSrcStock" class="source-health-list"></div>
+        <div class="grouphead">Sound effects APIs</div><div id="settingsSrcSfx" class="source-health-list"></div>
+        <div class="grouphead">Music APIs</div><div id="settingsSrcMusic" class="source-health-list"></div>
+      </div>
+    </div>
+
+    <!-- system -->
+    <div id="setTab-system" style="display:none">
+      <div class="card" style="margin-top:14px">
+        <h2>Environment doctor</h2>
+        <div id="doctorList" style="margin-top:10px"></div>
+        <div class="actions" style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn sm" id="doctorFixBtn">🛠 Fix &amp; install missing components</button>
+          <button class="btn sm" id="doctorRefresh">↻ Re-check</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Server</h2>
+        <div class="statchips" style="margin-top:12px" id="sysInfo"></div>
+        <div class="actions" style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+          <button class="btn sm danger" id="stopServerBtn">■ Stop server (yt stop)</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Storage</h2>
+        <div id="storageInfo" style="margin-top:10px"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>API usage <span class="hint">real provider-reported tokens only</span></h2>
+        <div class="usage-scroll" style="margin-top:10px">
+          <table class="usage" id="usageTable"></table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- bottom nav -->
+<nav class="nav">
+  <div class="bar">
+    <button data-nav="dash" class="on"><svg viewBox="0 0 24 24" fill="none"><path d="M3 11.5L12 4l9 7.5M5.5 9.8V20h13V9.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Studio</button>
+    <button data-nav="projects"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M8 4v5" stroke="currentColor" stroke-width="2"/></svg>Projects</button>
+    <button data-nav="settings"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M12 2.8l1.6 3.4 3.7.6-2.6 2.7.5 3.7-3.2-1.9-3.2 1.9.5-3.7-2.6-2.7 3.7-.6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Settings</button>
+  </div>
+</nav>
+
+<div class="modal" id="downloadReviewAssetModal" onclick="if(event.target===this)closeDownloadReviewAssetModal()">
+  <div class="sheet">
+    <h3 id="downloadReviewAssetTitle">Remove audio cue</h3>
+    <p class="review-note" id="downloadReviewAssetDescription" style="margin-top:0">Remove this selected cue from the timeline.</p>
+    <div class="actions">
+      <button class="btn danger" id="downloadReviewAssetDelete">Remove cue</button>
+      <button class="btn" onclick="closeDownloadReviewAssetModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="downloadReviewReplaceModal" onclick="if(event.target===this)closeDownloadReviewReplaceModal()">
+  <div class="sheet">
+    <h3 id="downloadReviewReplaceTitle">Replace asset</h3>
+    <p class="review-note" id="downloadReviewReplaceDescription" style="margin-top:0">Choose how to replace this one asset. Other clips, music, and SFX will remain unchanged.</p>
+    <div class="actions">
+      <button class="btn" id="downloadReviewReplaceManual">Replace manually</button>
+      <button class="btn primary" id="downloadReviewReplacePipeline">Replace by pipeline</button>
+      <button class="btn" onclick="closeDownloadReviewReplaceModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+<input id="downloadReviewFilePicker" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.weba,.webm,.mp4" hidden>
+<input id="downloadReviewVideoFilePicker" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi" hidden>
+<div id="toasts"></div>
+
+<!-- provider modal -->
+<div class="modal" id="provModal">
+  <div class="sheet">
+    <h3 id="provModalTitle">Add provider</h3>
+    <input type="hidden" id="pmId">
+    <div class="frow">
+      <div class="field" style="margin-top:0"><label>NAME</label><input id="pmName" placeholder="My provider"></div>
+      <div class="field" style="margin-top:0"><label>TYPE</label>
+        <select id="pmType">
+          <option value="openai_compatible">OpenAI-compatible</option>
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="ollama">Ollama (local)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>BASE URL (optional — provider default when empty)</label>
+      <input id="pmBase" placeholder="https://api.groq.com/openai/v1"></div>
+    <div class="field"><label>API KEY (stored separately, never logged)</label>
+      <div style="display:flex;gap:8px;align-items:stretch">
+        <input id="pmKey" type="password" placeholder="Paste your API key" style="flex:1">
+        <button class="btn sm" id="pmLoadModels" type="button">Load models</button>
+      </div>
+      <div id="pmModelStatus" style="font-size:11.5px;color:var(--tx3);margin-top:6px"></div>
+    </div>
+    <div class="frow">
+      <div class="field"><label>PRIORITY (lower = tried first)</label><input id="pmPriority" type="number" value="50"></div>
+      <div class="field"><label>ENABLED</label><span class="tgl on" id="pmEnabled"></span></div>
+    </div>
+    <div class="field"><label>MODEL (select after loading)</label>
+      <select id="pmModel" disabled>
+        <option value="">Load models to choose one</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button class="btn" id="pmCancel">Cancel</button>
+      <button class="btn primary" id="pmSave" disabled>Save provider</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   Project YT UI — vanilla JS SPA (no external dependencies)
+   ================================================================ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const fmtTime = s => { s=Math.round(s||0); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return h? `${h}h ${m}m` : m? `${m}m ${x}s` : `${x}s`; };
+const fmtBytes = b => b==null? '—' : b>1e9? (b/1e9).toFixed(1)+' GB' : b>1e6? (b/1e6).toFixed(1)+' MB' : (b/1e3).toFixed(0)+' KB';
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clock = ts => new Date(ts*1000).toLocaleTimeString([], {hour12:false});
+
+let state = { projects: [], settingsTab:'llm', providers:[], mediaApis:null, system:null, demo:false };
+let sse = null, sseRetry = null;
+
+/* ---------------- api ---------------- */
+async function api(path, opts={}){
+  const res = await fetch(path, opts);
+  if(!res.ok){
+    let msg = res.statusText;
+    try{ msg = (await res.json()).detail || msg }catch(e){}
+    throw new Error(msg);
+  }
+  const ct = res.headers.get('content-type')||'';
+  return ct.includes('json') ? res.json() : res.text();
+}
+const get = p => api(p);
+const post = (p, body) => api(p, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{})});
+const del = p => api(p, {method:'DELETE'});
+
+let resourceTimer = null, resourceBusy = false;
+async function refreshResources(){
+  if(document.hidden || resourceBusy) return;
+  resourceBusy = true;
+  try{
+    const d = await get('/api/system/resources');
+    const r = d.ram||{}, s = d.storage||{};
+    const ram = Number(r.project_yt_mb);
+    const appBytes = Number(s.project_yt_bytes);
+    if(Number.isFinite(ram)) $('#ramValue').textContent = ram.toFixed(ram<100?1:0)+' MB';
+    if(Number.isFinite(appBytes)) $('#storageValue').textContent = fmtBytes(appBytes);
+    $('#resourcePill').title = `Project YT: ${Number.isFinite(ram)?ram.toFixed(1):'—'} MB RAM · ${Number.isFinite(appBytes)?fmtBytes(appBytes):'—'} storage · device ${fmtBytes(s.disk_free_bytes)} free`;
+  }catch(e){
+    $('#ramValue').textContent='—'; $('#storageValue').textContent='—';
+  }finally{ resourceBusy=false; }
+}
+function scheduleResources(){
+  if(resourceTimer) clearTimeout(resourceTimer);
+  resourceTimer = setTimeout(async ()=>{
+    resourceTimer = null;
+    await refreshResources();
+    scheduleResources();
+  }, document.hidden ? 10000 : 5000);
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ refreshResources(); } scheduleResources(); });
+
+function toast(msg, kind='ok'){
+  const t = document.createElement('div');
+  t.className = 'toast ' + (kind==='err'?'err':'ok');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='.4s'; setTimeout(()=>t.remove(), 400); }, 3600);
+}
+
+/* ---------------- router ---------------- */
+function route(){
+  const h = location.hash || '#/';
+  const parts = h.slice(2).split('/');
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  $$('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.nav===parts[0] || (parts[0]==='project'&&b.dataset.nav==='projects')));
+  if(parts[0]==='' || parts[0]==='dash'){ $('#view-dash').classList.add('active'); refreshProjects(); }
+  else if(parts[0]==='projects'){ $('#view-projects').classList.add('active'); refreshProjects(); }
+  else if(parts[0]==='project' && parts[1]){ $('#view-project').classList.add('active'); openProject(parts[1]); }
+  else if(parts[0]==='settings'){ $('#view-settings').classList.add('active'); openSettings(); }
+  else { location.hash = '#/'; return; }
+  window.scrollTo({top:0});
+}
+window.addEventListener('hashchange', route);
+
+/* ---------------- dashboard ---------------- */
+let selectedFile = null, selectedStyle='cinematic', selectedAspect='16:9';
+let sourceChoices = {providers:{}}; // LLM provider selection only
+
+function initDash(){
+  const drop = $('#dropZone'), input = $('#fileInput');
+  drop.addEventListener('click', ()=>input.click());
+  drop.addEventListener('dragover', e=>{e.preventDefault(); drop.classList.add('over')});
+  drop.addEventListener('dragleave', ()=>drop.classList.remove('over'));
+  drop.addEventListener('drop', e=>{ e.preventDefault(); drop.classList.remove('over');
+    if(e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+  input.addEventListener('change', ()=>{ if(input.files[0]) setFile(input.files[0]); });
+  $('#fileClear').addEventListener('click', ()=>{ selectedFile=null; input.value=''; $('#fileBar').style.display='none'; updateGen(); });
+  $$('#styleSeg button').forEach(b=>b.addEventListener('click', ()=>{
+    $$('#styleSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); selectedStyle=b.dataset.style; }));
+  $$('#styleSeg button')[0].classList.add('on');
+  $$('#aspectSeg button').forEach(b=>b.addEventListener('click', ()=>{
+    $$('#aspectSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); selectedAspect=b.dataset.aspect; }));
+  $$('#aspectSeg button')[0].classList.add('on');
+  $('#srcLlm').addEventListener('click', e=>{
+    const b=e.target.closest('button[data-kind]');
+    if(b) toggleSource(b);
+  });
+  $('#srcRefreshBtn').addEventListener('click', ()=>refreshSourceHealth(false));
+  $('#settingsSourceRefresh').addEventListener('click', ()=>refreshSourceHealth(false));
+  $('#saveMediaKeys').addEventListener('click', saveMediaKeys);
+  $('#generateBtn').addEventListener('click', generate);
+}
+function setFile(f){
+  selectedFile = f;
+  $('#fileName').textContent = f.name;
+  $('#fileMeta').textContent = fmtBytes(f.size);
+  $('#fileBar').style.display = 'flex';
+  const wave = $('#fileWave'); wave.innerHTML='';
+  for(let i=0;i<34;i++){ const b=document.createElement('i'); b.style.height=(20+Math.abs(Math.sin(i*1.7))*78)+'%'; wave.appendChild(b); }
+  updateGen();
+}
+function updateGen(){
+  $('#generateBtn').disabled = !selectedFile;
+  $('#genHint').textContent = selectedFile
+    ? 'The pipeline runs in the background — transcribe → plan → source → sync → render.'
+    : 'Upload audio to begin — generation runs in the background; you can close the browser.';
+}
+async function loadSourceChoices(){
+  try{
+    const pair=await Promise.all([get('/api/media/apis'),get('/api/settings/providers')]);
+    state.mediaApis=pair[0];
+    sourceChoices={providers:{}};
+    for(const p of (pair[1].providers||[])) sourceChoices.providers[p.id]={name:p.name,on:p.enabled};
+    renderSourceChoices();
+  }catch(e){$('#srcLoading').textContent='Could not load media API status: '+e.message;}
+}
+function sourceChip(kind, id, label, on){
+  return '<button data-kind="'+kind+'" data-id="'+esc(id)+'" class="'+(on?'on':'')+'" style="padding:7px 12px;font-size:12px;border-radius:9px">'+
+    '<span class="led '+(on?'ok':'')+'" style="width:7px;height:7px"></span>'+esc(label)+'</button>';
+}
+function apiHealthRow(row){
+  const status=row.status||'untested';
+  const led=status==='working'?'ok':(['degraded','quota','blocked','cooldown','quota_skipped'].includes(status)?'degraded':
+             (['error','auth_error','invalid'].includes(status)?'broken':''));
+  const labels={working:'WORKING',degraded:'PARTLY LIMITED',configured:'SAVED · NOT TESTED',quota:'COOLDOWN',quota_skipped:'SKIPPED · QUOTA',blocked:'BLOCKED',
+    missing_key:'NO KEY',auth_error:'AUTH ERROR',invalid:'INVALID KEY',error:'ERROR',untested:'NOT TESTED'};
+  const tested=row.tested_at?new Date(row.tested_at*1000).toLocaleTimeString():'not tested';
+  const latency=row.tested_at?' · '+Number(row.elapsed_ms||0)+' ms · '+tested:'';
+  const cooldown=Number(row.cooldown_until||0)>Date.now()/1000
+    ?' · retry in '+Math.ceil((Number(row.cooldown_until)-Date.now()/1000)/60)+' min':'';
+  const keys=(row.keys||[]).map(k=>{const until=Number(k.cooldown_until||0);const left=until>Date.now()/1000?' ('+Math.ceil((until-Date.now()/1000)/60)+'m cooldown)':'';return esc(k.label)+': '+esc(k.status)+left;}).join(' · ');
+  const detail=Number(row.configured_keys||0)+' key(s) saved'+latency+cooldown+
+    (keys?' · '+keys:'')+(row.message?'<br>'+esc(row.message):'');
+  return '<div class="source-health-row"><span class="led '+led+'"></span>'+
+    '<div class="source-name">'+esc(row.name)+'</div>'+
+    '<div class="source-detail">'+detail+'</div>'+
+    '<div class="source-state">'+(labels[status]||esc(status.toUpperCase()))+'</div></div>';
+}
+function apiGroupHtml(cat){
+  const rows=state.mediaApis?.providers?.[cat]||[];
+  if(!rows.length) return '<div class="muted">No API providers configured.</div>';
+  const configured=rows.filter(x=>Number(x.configured_keys||0)>0).length;
+  const active=rows.filter(x=>x.status==='working').length;
+  const keys=rows.reduce((n,x)=>n+Number(x.configured_keys||0),0);
+  return '<div class="source-health-summary">'+active+'/'+configured+
+    ' configured providers responding · '+keys+' credentials saved</div>'+rows.map(apiHealthRow).join('');
+}
+function renderSourceChoices(){
+  const summary=$('#srcApiStatus');
+  if(summary) summary.innerHTML='<div class="source-health-summary">Footage: '+
+    (state.mediaApis?.summary?.stock?.configured||0)+'/3 providers · Audio: '+
+    (state.mediaApis?.summary?.sfx?.configured||0)+'/2 providers · API keys are selected automatically</div>';
+  const llm=Object.entries(sourceChoices.providers||{}).map(([id,it])=>sourceChip('provider',id,it.name,it.on)).join('');
+  $('#srcLlm').innerHTML=llm||'<span style="color:var(--tx3);font-size:11.5px">no LLM providers — add one in Settings</span>';
+  $('#srcLoading').style.display='none';
+  renderSettingsSourceHealth();
+}
+function renderSettingsSourceHealth(){
+  if(!state.mediaApis) return;
+  const ids={stock:'settingsSrcStock',sfx:'settingsSrcSfx',music:'settingsSrcMusic'};
+  for(const [cat,id] of Object.entries(ids)){
+    const el=$('#'+id); if(el)el.innerHTML=apiGroupHtml(cat);
+  }
+}
+async function loadMediaApiStatus(){
+  try{
+    state.mediaApis=await get('/api/media/apis');
+    renderSourceChoices();
+  }catch(e){
+    const el=$('#mediaApiStatus');
+    if(el)el.textContent='Could not load API status: '+e.message;
+  }
+}
+async function refreshSourceHealth(silent){
+  const btns=[$('#srcRefreshBtn'),$('#settingsSourceRefresh')].filter(Boolean);
+  const old=btns.map(b=>b.textContent);
+  btns.forEach(b=>{b.disabled=true;b.textContent='Testing…';});
+  try{
+    const result=await post('/api/media/apis/check',{all_keys:true});
+    state.mediaApis=result;
+    renderSourceChoices();
+    if(!silent){
+      const checks=result.checks||[];
+      const ok=checks.filter(x=>x.ok).length;
+      toast('Media API check finished: '+ok+'/'+checks.length+' credentials responded');
+    }
+  }catch(e){toast('Media API check failed: '+e.message,'err');}
+  finally{btns.forEach((b,i)=>{b.disabled=false;b.textContent=old[i]||'⟳ Test APIs';});}
+}
+async function saveMediaKeys(){
+  const btn=$('#saveMediaKeys'), status=$('#mediaKeySaveStatus');
+  const groups=[
+    ['pexels',['apiPexels1']],
+    ['pixabay',['apiPixabay1','apiPixabay2','apiPixabay3']],
+    ['coverr',['apiCoverr1']],
+    ['soundza',['apiSoundza1','apiSoundza2']],
+    ['freesound',['apiFreesound1','apiFreesound2']]
+  ];
+  const payload=groups.map(([provider,ids])=>({
+    provider,keys:ids.map(id=>($('#'+id).value||'').trim())
+  })).filter(x=>x.keys.some(Boolean));
+  if(!payload.length){toast('Paste at least one new API key first','err');return;}
+  btn.disabled=true; btn.textContent='Saving securely…';
+  if(status)status.textContent='Sending credentials to the local Project YT server…';
+  try{
+    await Promise.all(payload.map(x=>post('/api/media/apis/keys',x)));
+    groups.forEach(([,ids])=>ids.forEach(id=>$('#'+id).value=''));
+    state.mediaApis=await get('/api/media/apis');
+    renderSourceChoices();
+    if(status)status.textContent='Saved '+payload.reduce((n,x)=>n+x.keys.length,0)+' credential(s) securely. Values were cleared from the form.';
+    toast('Saved '+payload.reduce((n,x)=>n+x.keys.length,0)+' media API credential(s)', 'ok');
+  }catch(e){
+    if(status)status.textContent='Save failed: '+e.message;
+    toast('Could not save media API keys: '+e.message,'err');
+  }finally{btn.disabled=false;btn.textContent='Save API keys securely';}
+}
+function selectedSources(){
+  const providers=[];
+  document.querySelectorAll('#srcLlm .on').forEach(b=>providers.push(b.dataset.id));
+  return {providers};
+}
+function toggleSource(el){
+  el.classList.toggle('on');
+  const led = el.querySelector('.led');
+  if(led){ led.className = 'led' + (el.classList.contains('on') ? ' ok' : ''); }
+}
+
+async function generate(){
+  if(!selectedFile) return;
+  const btn=$('#generateBtn'); btn.disabled=true; $('#genSpinner').style.display='inline-block'; $('#genLabel').textContent='Creating project…';
+  const fd = new FormData();
+  fd.append('audio', selectedFile);
+  fd.append('style', selectedStyle);
+  fd.append('aspect', selectedAspect);
+  fd.append('custom_style', $('#customStyle').value.trim());
+  const src = selectedSources();
+  fd.append('providers', src.providers.join(','));
+  try{
+    const proj = await api('/api/projects', {method:'POST', body:fd});
+    toast(`Project ${proj.id} created — pipeline started`, 'ok');
+    location.hash = '#/project/'+proj.id;
+  }catch(e){ toast(e.message, 'err'); }
+  finally{ btn.disabled = !selectedFile; $('#genSpinner').style.display='none'; $('#genLabel').textContent='Generate video'; }
+}
+
+/* ---------------- projects ---------------- */
+async function refreshProjects(){
+  try{
+    const data = await get('/api/projects');
+    state.projects = data.projects || [];
+  }catch(e){ state.projects=[]; }
+  renderProjects();
+}
+function projectCard(p){
+  const prog = p.progress || {};
+  const pct = prog.percent || 0;
+  const badge = `<span class="badge ${p.status}">${p.status.toUpperCase()}</span>`;
+  return `<div class="pcard" onclick="location.hash='#/project/${p.id}'">
+    <div class="top"><h3>${esc(p.inputs.audio_name||p.id)}</h3>${badge}</div>
+    <div class="meta">
+      <span>🎨 <b>${esc(p.inputs.style||'—')}</b></span>
+      <span>▭ <b>${esc(p.inputs.aspect||'—')}</b></span>
+      <span>⏱ <b>${p.inputs.duration? fmtTime(p.inputs.duration):'—'}</b></span>
+      <span>🕒 ${new Date(p.created_at*1000).toLocaleDateString()}</span>
+    </div>
+    <div class="pbar"><i style="width:${pct}%"></i></div>
+    <div class="pactions">
+      ${p.status==='failed'?`<button class="btn sm" onclick="event.stopPropagation();resumeProject('${p.id}')">↻ Resume</button>`:''}
+      ${p.status==='paused'?`<button class="btn sm" onclick="event.stopPropagation();resumeProject('${p.id}')">▶ Resume</button>`:''}
+      ${p.has_result?`<a class="btn sm primary" href="/api/projects/${p.id}/video" onclick="event.stopPropagation()">▶ Watch</a>`:''}
+      <button class="btn sm danger" onclick="event.stopPropagation();deleteProject('${p.id}')">Delete</button>
+    </div>
+  </div>`;
+}
+function renderProjects(){
+  const recent = state.projects.slice(0,3);
+  $('#recentProjects').innerHTML = recent.length? recent.map(projectCard).join('')
+    : `<div class="empty" style="grid-column:1/-1">No projects yet.</div>`;
+  $('#allProjects').innerHTML = state.projects.map(projectCard).join('');
+  $('#projectsEmpty').style.display = state.projects.length? 'none':'block';
+}
+async function resumeProject(id){ try{ await post(`/api/projects/${id}/resume`); toast('Resumed'); }catch(e){ toast(e.message,'err'); } refreshProjects(); }
+async function deleteProject(id){
+  if(!confirm('Delete this project and all its files?')) return;
+  try{ await del(`/api/projects/${id}`); toast('Project deleted'); }catch(e){ toast(e.message,'err'); }
+  refreshProjects();
+}
+
+/* ---------------- project detail ---------------- */
+let curProject = null, curFeedSeq = 0, curLogLines = 0;
+const STAGE_LABELS = {
+  search:'Media API acquisition & quality selection',
+  download:'Media API acquisition & quality selection',
+  ingest:'Ingest audio', transcribe:'NVIDIA Parakeet ASR', normalize:'Normalize transcript',
+  global_blueprint:'Global blueprint', chapters:'Chapter segmentation', chunking:'Long-form chunking',
+  merge:'Global merge', qc_global:'Global QC (4 checks)', qc_final:'Final QC',
+  render:'Final render', export:'Export', cleanup:'Storage cleanup',
+};
+const CHUNK_SUB = {plan:'Scene planning', footage:'Footage sourcing', timeline:'Visual timeline',
+  sync:'Word-sync review', audio_plan:'Audio blueprint', audio_exec:'Audio execution',
+  draft:'Chunk render', qc:'Chunk QC'};
+function stageLabel(s){
+  if(STAGE_LABELS[s]) return STAGE_LABELS[s];
+  const m = s.match(/^chunk_(ck\d+-\d+)_(.+)$/);
+  if(m) return `${CHUNK_SUB[m[2]]||m[2]} — ${m[1]}`;
+  return s;
+}
+function stageGroup(s){
+  if(s==='media_api' || ['search','download'].includes(s)) return 'Media API acquisition';
+  if(s.startsWith('chunk_')) return 'Per-chunk production';
+  if(['ingest','transcribe','normalize'].includes(s)) return 'Pre-production';
+  if(['global_blueprint','chapters','chunking'].includes(s)) return 'Planning';
+  if(['merge','qc_global','qc_final'].includes(s)) return 'Assembly & QC';
+  if(['render','export','cleanup'].includes(s)) return 'Delivery';
+  return 'Other';
+}
+
+
+let lastDownloadReviewRenderKey = "";
+function renderDownloadReview(p){
+  const card=$('#downloadReviewCard');
+  const review=p && p.download_review;
+  if(!card) return;
+  if(!review || review.state!=='pending'){
+    card.style.display='none';
+    lastDownloadReviewRenderKey='';
+    return;
+  }
+  card.style.display='block';
+  const coverage=review.coverage||{};
+  const items=Array.isArray(review.items)?review.items:[];
+  const renderKey=JSON.stringify({
+    project:curProject,attempt:review.attempt,coverage,targeted:p.targeted_asset_replacement||null,
+    items:items.map(x=>[x.index,x.kind,x.category,x.found,x.user_removed,x.user_selected,x.title,x.source,x.page_url,x.contributor,x.license,x.license_url,x.audit_rejection])
+  });
+  // Keep audio playback alive across polls; rebuild only when review content changes.
+  if(renderKey===lastDownloadReviewRenderKey) return;
+  lastDownloadReviewRenderKey=renderKey;
+  const groups=[
+    {key:'visuals',label:'Visual scenes'},
+    {key:'music',label:'Music'},
+    {key:'sfx',label:'Sound effects (SFX)'}
+  ];
+  const activeItems=items.filter(x=>!x.user_removed);
+  const countFound=activeItems.filter(x=>x.found).length;
+  const removedCount=items.filter(x=>x.user_removed).length;
+  const visualCoverage=coverage.visuals||{};
+  const musicCoverage=coverage.music||{};
+  const sfxCoverage=coverage.sfx||{};
+  const replacementState=(p.targeted_asset_replacement||{});
+  const replacementRunning=replacementState.status==='running';
+  $('#downloadReviewIntro').textContent='Pass '+(review.attempt||1)+': '+Number(visualCoverage.planned||0)+' planned visual scenes are shown below: '+Number(visualCoverage.found_and_verified||0)+' covered ('+Number(visualCoverage.video_found||0)+' videos + '+Number(visualCoverage.image_found||0)+' still images; '+Number(visualCoverage.missing||0)+' missing). Audio assets: '+Number(musicCoverage.found_and_verified||0)+'/'+Number(musicCoverage.planned||0)+' music and '+Number(sfxCoverage.found_and_verified||0)+'/'+Number(sfxCoverage.planned||0)+' SFX verified. Each scene shows its selected preview only, not every raw API search result.'+(removedCount?' '+removedCount+' item(s) intentionally removed by you.':'')+(replacementRunning?' A single-asset replacement is running now.':replacementState.status==='failed'?' Last replacement failed: '+(replacementState.error||'the previous asset was kept'):'');
+  $('#downloadReviewTotals').innerHTML=groups.map(function(g){
+    const c=coverage[g.key]||{};
+    const planned=Number(c.planned??0), found=Number(c.found_and_verified||0), missing=Number(c.missing||0);
+    const removed=items.filter(x=>(g.key==='visuals'?(x.planned_kind==='video'||x.kind==='video'||x.kind==='image'):x.category===g.key)&&x.user_removed).length;
+    const originalPlanned=planned+removed;
+    let detail=missing?' · '+missing+' missing':' · complete';
+    if(g.key==='visuals') detail=' · '+Number(c.video_found||0)+' videos · '+Number(c.image_found||0)+' stills'+(missing?' · '+missing+' missing':' · complete');
+    return '<div class="review-total"><div class="num">'+found+'/'+originalPlanned+'</div><div class="lbl">'+g.label+detail+(removed?' · '+removed+' intentionally removed':'')+'</div></div>';
+  }).join('');
+  $('#downloadReviewGroups').innerHTML=groups.map(function(g,gi){
+    const c=coverage[g.key]||{};
+    const rows=(g.key==='visuals'
+      ? items.filter(x=>x.planned_kind==='video'||x.kind==='video'||x.kind==='image')
+      : items.filter(x=>x.category===g.key)
+    ).sort((a,b)=>Number(a.index)-Number(b.index));
+    const planned=Number(c.planned??rows.filter(x=>!x.user_removed).length), removed=rows.filter(x=>x.user_removed).length, displayPlanned=planned+removed, foundCount=Number(c.found_and_verified||0), missing=Number(c.missing||0);
+    const opened=(gi===0||g.key==='sfx'||g.key==='music')?' open':'';
+    const rowHtml=rows.map(function(item){
+      const found=!!item.found&&!item.user_removed;
+      const isAudio=item.kind==='music'||item.kind==='sfx';
+      const isVisual=item.planned_kind==='video'||item.kind==='video'||item.kind==='image';
+      let meta;
+      if(item.user_removed) meta='<div class="asset-missing">Removed by you — excluded from the timeline.</div>';
+      else if(found){
+        meta='<div class="asset-source">'+esc(item.title||'Verified real asset')+(item.source?' · '+esc(item.source):'')+'</div>';
+        if(isVisual&&item.kind==='image') meta+='<div class="asset-source">STILL-IMAGE FALLBACK · This is a static image held for the scene duration, not moving footage.</div>';
+        else if(isVisual&&item.kind==='video') meta+='<div class="asset-source">VERIFIED VIDEO FOOTAGE</div>';
+        if(isVisual&&/handprint|hand print|palm print/i.test(String(item.query||''))&&item.kind==='video') meta+='<div class="asset-source">Closest searchable shot: a hand pressing into train-seat upholstery. The stock clip is not expected to contain the supernatural handprint effect itself.</div>';
+        if(item.kind==='image'){
+          if(item.contributor) meta+='<div class="asset-source">Photographer: '+esc(item.contributor)+'</div>';
+          const pageURL=/^https:\/\//i.test(String(item.page_url||''))?String(item.page_url):'';
+          const licenseURL=/^https:\/\//i.test(String(item.license_url||''))?String(item.license_url):'';
+          if(pageURL||licenseURL) meta+='<div class="asset-source">'+(pageURL?'<a href="'+esc(pageURL)+'" target="_blank" rel="noopener noreferrer">Original photo page</a>':'')+(pageURL&&licenseURL?' · ':'')+(licenseURL?'<a href="'+esc(licenseURL)+'" target="_blank" rel="noopener noreferrer">License</a>':'')+'</div>';
+          if(item.license) meta+='<div class="asset-source">License: '+esc(item.license)+'</div>';
+        }
+        if(item.audit_rejection) meta+='<div class="asset-missing">Previous audio check: '+esc(item.audit_rejection)+'</div>';
+      }else meta='<div class="asset-missing">No verified video or still-image match for this planned scene in this pass. Retry searches only this unresolved scene.</div>';
+      let player='';
+      if(found&&item.kind==='video'){
+        const url='/api/projects/'+encodeURIComponent(curProject)+'/download-review/video/'+Number(item.index);
+        player='<video class="review-video-preview" controls playsinline preload="metadata" src="'+url+'">Footage preview is not supported by this browser.</video>';
+      }else if(found&&item.kind==='image'){
+        const url='/api/projects/'+encodeURIComponent(curProject)+'/download-review/image/'+Number(item.index);
+        player='<img class="review-image-preview" loading="lazy" src="'+url+'" alt="Vision-verified still-image fallback">';
+        const qc=item.visual_verification||{};
+        if(qc.classification) meta+='<div class="asset-source">Still-image check: '+esc(qc.classification.replaceAll('_',' '))+(qc.temporal_action_not_verifiable?' · movement not proven by a still':'')+'</div>';
+      }else if(found&&isAudio){
+        const url='/api/projects/'+encodeURIComponent(curProject)+'/download-review/audio/'+item.kind+'/'+Number(item.index);
+        player='<audio class="review-audio-preview" controls preload="none" src="'+url+'">Audio preview is not supported by this browser.</audio>';
+      }
+      let actions='';
+      if(isAudio&&!item.user_removed&&found){
+        actions='<div class="asset-review-actions"><button class="btn sm danger" data-review-action="manage" data-kind="'+esc(item.kind)+'" data-index="'+Number(item.index)+'"'+(replacementRunning?' disabled':'')+'>Remove cue</button>';
+      }else{
+        actions='<div class="asset-review-actions">';
+      }
+      if(!item.user_removed || isAudio || isVisual){
+        const replacementKind=isVisual?'video':item.kind;
+        actions+='<button class="btn sm" data-review-action="replace" data-kind="'+esc(replacementKind)+'" data-index="'+Number(item.index)+'"'+(replacementRunning?' disabled':'')+'>'+(item.user_removed?'Add replacement':'Replace')+'</button></div>';
+      }else if(actions){
+        actions+='</div>';
+      }
+      const status=item.user_removed?'REMOVED':!found?'MISSING':(isVisual&&item.kind==='image'?'STILL IMAGE':isVisual?'VIDEO':'FOUND');
+      const statusClass=item.user_removed?'removed':found?'found':'';
+      return '<div class="asset-review-row"><span class="asset-check '+(found?'found':'')+'">'+(found?'✓':item.user_removed?'−':'□')+'</span><span class="asset-review-main"><div class="asset-query">'+esc(item.query||'Unnamed planned asset')+'</div>'+meta+player+actions+'</span><span class="asset-state '+statusClass+'">'+status+'</span></div>';
+    }).join('')||'<div class="review-note">No assets planned in this category.</div>';
+    return '<details class="review-group"'+opened+'><summary><span>'+g.label+'</span><span class="count">'+foundCount+'/'+displayPlanned+(missing?' · '+missing+' missing':' · complete')+(removed?' · '+removed+' removed':'')+'</span></summary><div class="review-list">'+rowHtml+'</div></details>';
+  }).join('');
+  $('#downloadReviewGroups').querySelectorAll('[data-review-action]').forEach(function(button){
+    button.addEventListener('click',function(){
+      const kind=button.dataset.kind,index=Number(button.dataset.index);
+      const item=items.find(x=>(x.kind===kind||(kind==='video'&&x.planned_kind==='video'))&&Number(x.index)===index);
+      if(!item) return;
+      if(button.dataset.reviewAction==='manage') showDownloadReviewAssetActions(item);
+      else showDownloadReviewReplaceOptions(item);
+    });
+  });
+  const missingStock=Number((coverage.visuals||{}).missing??(coverage.stock_footage||{}).missing??0);
+  const missingMusic=Number((coverage.music||{}).missing||0);
+  const missingSfx=Number((coverage.sfx||{}).missing||0);
+  const proceed=$('#downloadReviewProceed'), retry=$('#downloadReviewRetry');
+  proceed.disabled=false;
+  retry.disabled=(missingStock+missingMusic+missingSfx)===0;
+  $('#downloadReviewNotice').className='review-note';
+  const missingTotal=missingStock+missingMusic+missingSfx;
+  $('#downloadReviewNotice').textContent=missingTotal
+    ? 'The preview lists every planned visual scene. Proceed continues with the verified videos, still images, music and SFX, and omits '+missingTotal+' unresolved item(s). Retry searches only missing scene/cue slots; it does not restart completed stages.'
+    : 'All planned assets are available. The visual list shows one selected video or still image for each planned scene; raw rejected API candidates are available in the activity/logs.';
+}
+let downloadReviewBusy=false;
+async function submitDownloadReview(decision){
+  if(downloadReviewBusy||!curProject) return;
+  downloadReviewBusy=true;
+  const proceed=$('#downloadReviewProceed'), retry=$('#downloadReviewRetry');
+  proceed.disabled=true; retry.disabled=true;
+  try{
+    const result=await post('/api/projects/'+curProject+'/download-review',{decision:decision});
+    toast(result.message||(decision==='retry'?'Retrying missing assets':'Asset checklist accepted'),'ok');
+    if(decision==='retry') $('#downloadReviewIntro').textContent='Retry requested. Existing successful assets are saved; querying media APIs only for unresolved slots…';
+    await refreshCurrent();
+  }catch(e){
+    toast(e.message,'err');
+    lastDownloadReviewRenderKey='';
+    await refreshCurrent();
+    const notice=$('#downloadReviewNotice');
+    if(notice){ notice.className='review-note warn'; notice.textContent='Could not '+(decision==='proceed'?'proceed to timeline':'retry assets')+': '+e.message; }
+  }finally{
+    downloadReviewBusy=false;
+    if($('#downloadReviewCard') && $('#downloadReviewCard').style.display!=='none') $('#downloadReviewProceed').disabled=false;
+  }
+}
+
+
+let downloadReviewAssetTarget=null;
+function reviewAssetLabel(kind){
+  return kind==='video'?'video footage':kind==='image'?'still image':kind==='sfx'?'SFX cue':'music cue';
+}
+function showDownloadReviewAssetActions(item){
+  downloadReviewAssetTarget={kind:item.kind,index:Number(item.index),query:item.query||"",title:item.title||""};
+  const label=item.kind==="sfx"?"SFX":"Music";
+  $('#downloadReviewAssetTitle').textContent='Remove '+label+' cue';
+  $('#downloadReviewAssetDescription').textContent=(item.title||item.query||label)+' — remove this cue from the timeline. Use Replace to choose a manual or pipeline alternative.';
+  $('#downloadReviewAssetModal').classList.add('open');
+}
+function closeDownloadReviewAssetModal(){
+  $('#downloadReviewAssetModal').classList.remove('open');
+}
+function showDownloadReviewReplaceOptions(item){
+  downloadReviewAssetTarget={kind:(item.planned_kind||item.kind),index:Number(item.index),query:item.query||"",title:item.title||""};
+  const label=reviewAssetLabel(item.planned_kind||item.kind);
+  $('#downloadReviewReplaceTitle').textContent='Replace '+label;
+  $('#downloadReviewReplaceDescription').textContent=(item.title||item.query||label)+' — choose a local file or search for another real-source asset for this slot only. All other assets stay as they are.';
+  $('#downloadReviewReplaceModal').classList.add('open');
+}
+function closeDownloadReviewReplaceModal(){
+  $('#downloadReviewReplaceModal').classList.remove('open');
+}
+$('#downloadReviewAssetDelete').addEventListener('click',async function(){
+  const target=downloadReviewAssetTarget;
+  if(!target||!curProject) return;
+  if(!confirm('Delete this '+(target.kind==='sfx'?'SFX':'music')+' cue from the timeline? It will not be downloaded again.')) return;
+  this.disabled=true;
+  try{
+    const result=await del('/api/projects/'+encodeURIComponent(curProject)+'/download-review/assets/'+target.kind+'/'+target.index);
+    closeDownloadReviewAssetModal();
+    toast(result.message||'Audio removed','ok');
+    await refreshCurrent();
+  }catch(e){toast(e.message,'err');await refreshCurrent();}
+  finally{this.disabled=false;}
+});
+$('#downloadReviewReplaceManual').addEventListener('click',function(){
+  const target=downloadReviewAssetTarget;
+  if(!target) return;
+  closeDownloadReviewReplaceModal();
+  chooseDownloadReviewReplacement(target.kind,target.index);
+});
+$('#downloadReviewReplacePipeline').addEventListener('click',async function(){
+  const target=downloadReviewAssetTarget;
+  if(!target||!curProject) return;
+  this.disabled=true;
+  closeDownloadReviewReplaceModal();
+  toast('Searching for an alternative for this '+reviewAssetLabel(target.kind)+' only…');
+  try{
+    const result=await api('/api/projects/'+encodeURIComponent(curProject)+'/download-review/assets/'+target.kind+'/'+target.index+'/replace-by-pipeline',{method:'POST'});
+    toast(result.message||'Single-asset replacement started','ok');
+    await refreshCurrent();
+  }catch(e){toast(e.message,'err');await refreshCurrent();}
+  finally{this.disabled=false;}
+});
+function chooseDownloadReviewReplacement(kind,index){
+  downloadReviewAssetTarget={kind,index:Number(index)};
+  closeDownloadReviewAssetModal();
+  closeDownloadReviewReplaceModal();
+  const picker=kind==='video'?$('#downloadReviewVideoFilePicker'):$('#downloadReviewFilePicker');
+  picker.value='';
+  picker.click();
+}
+async function uploadDownloadReviewReplacement(file,target,picker){
+  if(!file||!target||!curProject){picker.value='';return;}
+  const form=new FormData();
+  form.append('file',file,file.name);
+  toast('Uploading '+file.name+'…');
+  try{
+    const result=await api('/api/projects/'+encodeURIComponent(curProject)+'/download-review/assets/'+target.kind+'/'+target.index+'/replace',{method:'POST',body:form});
+    toast(result.message||'Replacement saved','ok');
+    await refreshCurrent();
+  }catch(e){toast(e.message,'err');await refreshCurrent();}
+  finally{picker.value='';}
+}
+$('#downloadReviewFilePicker').addEventListener('change',function(){
+  uploadDownloadReviewReplacement(this.files&&this.files[0],downloadReviewAssetTarget,this);
+});
+$('#downloadReviewVideoFilePicker').addEventListener('change',function(){
+  uploadDownloadReviewReplacement(this.files&&this.files[0],downloadReviewAssetTarget,this);
+});
+
+async function openProject(id){
+  if(sse){ sse.close(); sse=null; }
+  curProject = id;
+  curFeedSeq = 0;
+  const feed = $('#pdFeed'); if(feed) feed.innerHTML = '';
+  try{
+    const p = await get('/api/projects/'+id);
+    $('#pdTitle').textContent = p.inputs.audio_name || id;
+    $('#pdStatus').textContent = p.status + (p.status_detail? ` — ${p.status_detail}`:'');
+    const dot = $('#pdDot'); dot.className = 'dot ' + ({done:'ok',running:'ok',failed:'err',cancelled:'',paused:'warn',awaiting_review:'warn'}[p.status]||'');
+    renderStages(p);
+    renderStats(p);
+    renderDownloadReview(p);
+    if(p.has_result) loadResult();
+    ensureSSE();
+    await loadActivity();
+    await loadLogs();
+  }catch(e){ $('#pdStatus').textContent = 'failed to load: '+e.message; }
+}
+function renderStats(p){
+  const pr = p.progress||{}, s = p.stats||{};
+  // linear-extrapolation ETA: remaining = elapsed × (1-pct)/pct —
+  // honest math, clearly labelled as an estimate
+  const etaS = (pr.percent>0 && pr.elapsed_s>0 && pr.percent<100)
+    ? Math.max(0, pr.elapsed_s * (100-pr.percent)/pr.percent) : 0;
+  const eta = etaS>0? ('~'+fmtTime(etaS)) : (pr.percent>=100? '—':'…');
+  const items = [
+    [pr.percent+'%', 'complete'],
+    [fmtTime(pr.elapsed_s), 'elapsed'],
+    [eta, 'ETA'],
+    [`${s.scenes_done||0}/${s.scenes_total||0}`, 'scenes'],
+    [`${pr.chunks_done}/${pr.chunks_total}`, 'chunks'],
+    [s.api_fallbacks||0, 'API failovers'],
+    [s.downloads||0, 'downloads'],
+    [s.rejected_assets||0, 'rejected assets'],
+    // the pre-download acceptance gate: how much was rated before a byte
+    // moved, and how much was therefore never fetched at all
+    [s.prerated||0, 'rated pre-download'],
+    [s.prerate_rejected||0, 'rejected pre-download'],
+    [s.downloads_avoided||0, 'downloads avoided'],
+    [fmtBytes(s.bytes_saved||0), 'bandwidth saved'],
+    [s.llm_calls_saved||0, 'LLM calls saved'],
+  ];
+  $('#pdStats').innerHTML = items.map(([v,k])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+}
+function downloadPartsMarkup(p){
+  const progress=p.download_progress||{}, parts=progress.parts||{};
+  const legacy=(p.download_summary&&Object.keys(p.download_summary).length)
+    ? p.download_summary : ((p.download_review||{}).coverage||{});
+  const definitions=[
+    ['stock_footage','Video footage'],
+    ['stock_images','Still images'],
+    ['sfx','SFX'],
+    ['music','Music'],
+  ];
+  const stateLabel={
+    pending:'Waiting', finding:'Finding candidates', selected:'Candidates found',
+    downloading:'Downloading', complete:'Complete', partial:'Finished · gaps remain',
+    skipped:'Not planned', failed:'Needs retry', awaiting_review:'Approval pending',
+  };
+  const visual=progress.visuals||legacy.visuals||{};
+  const visualSummary=(visual.planned!==undefined)
+    ? '<div class="det visual-coverage-summary">Verified visual coverage: '+Number(visual.found_and_verified||0)+'/'+Number(visual.planned||0)+' planned slots ('+Number(visual.video_found||0)+' videos + '+Number(visual.image_found||0)+' still images)</div>'
+    : '';
+  const learned=p.retrieval_learning||{};
+  const learningSummary=(Number(learned.strategy_count||0)>0)
+    ? '<div class="det">Adaptive retrieval learning: '+Number(learned.video_profiles||0)+' video and '+Number(learned.image_profiles||0)+' image strategy profiles · no local AI model trained</div>'
+    : '';
+  return visualSummary+learningSummary+'<div class="download-parts">'+definitions.map(([key,label])=>{
+    const part=parts[key]||{}, old=legacy[key]||{};
+    const planned=Math.max(0,Number(part.planned??old.planned)||0);
+    const found=Math.max(0,Number(part.found??old.found_and_verified)||0);
+    const downloaded=Math.max(0,Number(part.downloaded??old.found_and_verified)||0);
+    const findPct=planned?Math.min(100,Math.round(100*found/planned)):0;
+    const downloadPct=planned?Math.min(100,Math.round(100*downloaded/planned)):0;
+    const status=String(part.status||(p.download_review?'awaiting_review':'pending'));
+    const detail=part.detail?esc(part.detail):
+      (p.download_review?'Existing downloads are ready for your approval':'Waiting for pipeline');
+    return '<div class="download-part '+esc(status)+'">'+
+      '<div class="download-part-head"><div class="download-part-name">'+label+'</div>'+
+      '<div class="download-part-state">'+esc(stateLabel[status]||status)+'</div></div>'+
+      '<div class="download-part-count">'+found+'/'+planned+
+      '<span>found from LLM plan</span></div>'+
+      '<div class="download-part-meter"><span>Found</span>'+
+      '<div class="download-part-track"><div class="download-part-fill" style="width:'+findPct+'%"></div></div>'+
+      '<span>'+findPct+'%</span></div>'+
+      '<div class="download-part-meter"><span>Saved</span>'+
+      '<div class="download-part-track"><div class="download-part-fill" style="width:'+downloadPct+'%"></div></div>'+
+      '<span>'+downloadPct+'%</span></div>'+
+      '<div class="det">'+detail+'</div></div>';
+  }).join('')+'</div>';
+}
+function renderStages(p){
+  const stages = p.stages||{};
+  let entries = Object.entries(stages);
+  const searchStage=stages.search||{}, downloadStage=stages.download||{};
+  if(stages.search || stages.download){
+    const searchStatus=searchStage.status||'pending';
+    const downloadStatus=downloadStage.status||'pending';
+    let combinedStatus=downloadStatus==='pending'?searchStatus:downloadStatus;
+    if(searchStatus==='failed'||downloadStatus==='failed') combinedStatus='failed';
+    else if(searchStatus==='running'||downloadStatus==='running') combinedStatus='running';
+    const combined={
+      status:combinedStatus,
+      started:searchStage.started||downloadStage.started,
+      finished:downloadStage.finished||searchStage.finished,
+      detail:(downloadStatus==='running'&&downloadStage.detail)?downloadStage.detail:
+        (searchStatus==='running'&&searchStage.detail)?searchStage.detail:
+        (downloadStage.detail||searchStage.detail||'Querying independent media APIs, applying existing selection checks, and acquiring approved media files'),
+      error:downloadStage.error||searchStage.error
+    };
+    const insertion=Math.min(
+      stages.search?entries.findIndex(([sid])=>sid==='search'):9999,
+      stages.download?entries.findIndex(([sid])=>sid==='download'):9999
+    );
+    entries=entries.filter(([sid])=>sid!=='search'&&sid!=='download');
+    entries.splice(Math.min(insertion,entries.length),0,['media_api',combined]);
+  }
+  if(!entries.length){ $('#pdStages').innerHTML='<div class="empty">Waiting for pipeline…</div>'; $('#pdPct').textContent='0%'; $('#pdBar').style.width='0%'; return; }
+  const downloadApproved = (p.download_review||{}).state==='accepted';
+  const done = entries.filter(([sid,s])=>s.status==='done' ||
+    (sid==='media_api' && downloadApproved && s.status==='running')).length;
+  const pct = Math.round(100*done/entries.length);
+  $('#pdPct').textContent = pct+'%'; $('#pdBar').style.width = pct+'%';
+  let lastGroup='', html='';
+  entries.forEach(([sid, st])=>{
+    const status = st.status||'pending';
+    const preparingTimeline = sid==='media_api' && status==='running' && downloadApproved;
+    const g = preparingTimeline ? 'Timeline preparation' : stageGroup(sid);
+    if(g!==lastGroup){ lastGroup=g; html += '<div class="grouphead">'+g+'</div>'; }
+    const ic = {done:'✓',running:'◌',failed:'✕',repairing:'↻',pending:'·',skipped:'–',awaiting_review:'◉'}[status]||'·';
+    let det = '';
+    if(['running','done','failed'].includes(status) && st.detail && typeof st.detail==='string') det = esc(st.detail);
+    if(preparingTimeline) det = 'Checklist approved. Validating saved API assets and preparing the timeline.';
+    if(status==='failed') det += (det?' · ':'') + esc(st.error||'failed');
+    const t0=st.started, t1=st.finished;
+    const dur = t1&&t0? fmtTime(t1-t0) : '';
+    const stageExtra = (det?'<div class="det">'+det+'</div>':'') +
+      (!preparingTimeline && sid==='media_api'?downloadPartsMarkup(p):'');
+    const name = preparingTimeline ? 'Prepare timeline from approved assets' :
+      (sid==='media_api'?'Media API acquisition & quality selection':stageLabel(sid));
+    html += '<div class="stage '+status+'"><div class="ic">'+ic+'</div>'+
+      '<div style="flex:1;min-width:0"><div class="nm">'+name+'</div>'+stageExtra+'</div>'+
+      '<div class="tm">'+dur+'</div></div>';
+  });
+  $('#pdStages').innerHTML = html;
+  const el = $('#pdStages');
+  if(!el.dataset.scrolled){ el.parentElement.scrollIntoView({behavior:'smooth', block:'nearest'}); el.dataset.scrolled='1'; }
+}
+
+/* ---------------- events (SSE) ---------------- */
+function ensureSSE(){
+  if(sse && sse.readyState<=1) return;
+  const pid = curProject;
+  sse = new EventSource('/api/events/stream' + (pid? `?project=${pid}`:''));
+  sse.onmessage = ev => {
+    try{ onEvent(JSON.parse(ev.data)); }catch(e){}
+  };
+  sse.onerror = () => { /* auto-reconnect handled by EventSource */ };
+}
+function onEvent(ev){
+  if(ev.type==='project_status'){ refreshProjects(); if(curProject && ev.project_id===curProject) refreshCurrent(); }
+  if(curProject && ev.project_id===curProject){
+    if(ev.type==='stage_started'||ev.type==='stage_done'||ev.type==='stage_failed'||ev.type==='stage_completed'||ev.type==='download_part_progress') refreshCurrent();
+    if(ev.type==='project_status' && ev.status==='done') loadResult();
+    appendFeed(ev);
+  }
+  // global self-healing progress (independent of the selected project)
+}
+/* ---------------- self-healing progress bar ---------------- */
+let hpTotal=0, hpDone=0, hpLive=[];
+let refreshTimer=null;
+function refreshCurrent(){
+  if(refreshTimer) return;
+  refreshTimer = setTimeout(async ()=>{
+    refreshTimer=null;
+    if(!curProject) return;
+    try{
+      const p = await get('/api/projects/'+curProject);
+      renderStages(p); renderStats(p); renderDownloadReview(p);
+      const pr = p.progress||{};
+      $('#pdStatus').textContent = p.status + (p.status_detail? ` — ${p.status_detail}`:'');
+      const dot=$('#pdDot'); dot.className='dot '+({done:'ok',running:'ok',failed:'err',cancelled:'',paused:'warn',awaiting_review:'warn'}[p.status]||'');
+      if(p.has_result) loadResult();
+    }catch(e){}
+  }, 400);
+}
+async function loadActivity(){
+  try{
+    const data = await get(`/api/projects/${curProject}/events?limit=120`);
+    (data.events||[]).forEach(e=>{ if(Number(e.seq||0)>curFeedSeq) appendFeed(e); });
+  }catch(e){}
+}
+function appendFeed(ev){
+  const feed = $('#pdFeed'); if(!feed) return;
+  const seq = Number(ev.seq||0);
+  if(seq && seq<=curFeedSeq) return;
+  if(seq) curFeedSeq = seq;
+  const msg = humanize(ev);
+  if(!msg) return;
+  const item = document.createElement('div');
+  item.className = 'fitem ' + (ev.type==='media_source' && ev.data && ev.data.error ? 'err' :
+                     ev.type.includes('failed')||ev.type.includes('rejected')? 'err' :
+                     ev.type.includes('fallback')||ev.type.includes('repair')? 'warn' :
+                     ev.type.includes('started')||ev.type.includes('selected')||ev.type.includes('completed')?'hl':'');
+  item.innerHTML = `<span class="t">${clock(ev.ts)}</span><span class="msg">${msg}</span>`;
+  feed.prepend(item);
+  while(feed.children.length>250) feed.removeChild(feed.lastChild);
+}
+function humanize(ev){
+  const d = ev.data||{};
+  switch(ev.type){
+    case 'project_created': return `<b>Project created</b> — ${esc(d.name||'')}`;
+    case 'project_status': return `Status → <b>${esc(d.status||'')}</b>${d.detail?` (${esc(d.detail)})`:''}`;
+    case 'stage_started': return `▶ Stage <b>${stageLabel(d.stage||'')}</b> started`;
+    case 'stage_done': return `✓ Stage <b>${stageLabel(d.stage||'')}</b> done (${fmtTime(d.elapsed_s)})`;
+    case 'stage_failed': return `✕ Stage <b>${stageLabel(d.stage||'')}</b> FAILED — ${esc(d.error||'')}`;
+    case 'stage_completed': return `✓ ${esc(d.detail||stageLabel(d.stage))}`;
+    case 'download_part_progress': {
+      const active=d.active_part||'', part=(d.parts||{})[active]||{};
+      return `⬇ ${esc(part.label||active||'Media')} ${Number(part.found)||0}/${Number(part.planned)||0} found`;
+    }
+    case 'stage_progress': return `◌ ${esc(d.message||'')}`;
+    case 'api_fallback': return `⚠ API failover: <b>${esc(d.from||'?')}</b> → <b>${esc(d.to||'?')}</b> (${esc(d.op||'')}: ${esc(d.reason||'')})`;
+    case 'api_completed': return `◈ LLM checkpoint <b>${esc(d.op||'')}</b> done (${esc(d.provider||'—')}/${esc(d.model||'—')})`;
+    case 'api_provider': return '📡 Media API <b>'+esc(d.provider||'')+'</b> → '+(d.results||0)+' candidates ('+esc(d.status||'')+')';
+    case 'search_summary': return 'Scene '+esc(d.scene_id)+': '+(d.providers||0)+' API providers queried, '+d.candidates+' candidates → '+d.after_dedup+' unique → '+d.after_filter+' passed the existing quality gates';
+    case 'media_source': {
+      const ms = d.ms||0;
+      const bad = d.error ? ' style="color:#e0524d"'
+                : (d.hits===0 && ms>1500 ? ' style="color:#e0a53b"' : '');
+      const icon = d.error ? '✕' : (d.hits>0 ? '📡' : '·');
+      return `<span${bad}>${icon} <b>${esc(d.source||'')}</b> `+
+             `<span class="muted">${esc(d.kind||'')}</span> → `+
+             `${d.hits||0} hits in ${ms}ms`+
+             (d.error?` — ${esc(d.error)}`:'')+`</span>`;
+    }
+    case 'scene_started': return `🎬 Scene ${esc(d.scene_id)} (${d.scene_index+1}/${d.scenes_total}): "${esc(d.intent||'')}"`;
+    case 'scene_completed': return `✓ Scene ${esc(d.scene_id)}: selected <b>${esc(d.candidate_id)}</b> (${esc(d.source||'—')})`;
+    case 'prerate_footage': return `🧪 <b>Pre-download gate</b> — scene ${esc(d.scene_id)}: ${d.accepted} of ${d.accepted+d.rejected} clip(s) accepted from metadata alone${d.calls?` (${d.calls} review call${d.calls>1?'s':''})`:''}${d.rejected?` — <b>${d.rejected} never downloaded</b>`:''}`;
+    case 'prerate_audio': return `🧪 <b>Pre-download gate</b> — ${esc(d.category||'audio')} "${esc(d.spec||'')}": ${d.accepted} accepted, ${d.rejected} rejected before download`;
+    case 'prerate_report': return `🧪 <b>Pre-download gate</b> — ${esc(d.category||'')}: ${d.accepted}/${d.shortlist} accepted${d.technical_rejected?` · ${d.technical_rejected} failed measurement`:''}${d.semantic_rejected?` · ${d.semantic_rejected} rejected on metadata`:''}${d.bytes_saved?` · ${fmtBytes(d.bytes_saved)} saved`:''}${d.skipped?` · <span class="muted">${esc(d.skipped)}</span>`:''}`;
+    case 'footage_selected': return `🎯 Selected clip <b>${esc(d.candidate_id)}</b> for scene ${esc(d.scene_id)} — "${esc(d.title||'')}" (score ${d.rank_score})`;
+    case 'footage_rejected': return `✕ Rejected ${esc(d.candidate_id||d.kind||'')} — ${esc(d.reason||'')}`;
+    case 'replacement_started': return `↻ Targeted replacement search for scene ${esc(d.scene_id)} (prefer: ${esc((d.prefer||[]).join(', '))})`;
+    case 'audio_selected': return `🎵 ${esc(d.category)}: selected <b>${esc(d.candidate_id)}</b> from ${esc(d.source||'—')}`;
+    case 'sync_repaired': return `↻ Word-sync repairs applied (${(d.repairs||[]).length})`;
+    case 'render_completed': return `🎞 Render complete: ${esc(d.resolution)} @ ${esc(d.fps)}fps, ${fmtTime(d.duration)}`;
+    case 'export_completed': return `📦 Export complete — ${esc(d.video||'')} (${fmtBytes(d.size_bytes)})`;
+    case 'pipeline_completed': return `🏁 <b>Pipeline complete</b> — video ready!`;
+    case 'bootstrap_started': return `🛠 Bootstrap installing missing components…`;
+    case 'bootstrap_finished': return `🛠 Bootstrap finished: ${d.ok? 'ok':'FAILED'}`;
+    default: return null;
+  }
+}
+
+/* ---------------- logs ---------------- */
+async function loadLogs(){
+  try{
+    const data = await get(`/api/projects/${curProject}/logs?lines=300`);
+    $('#pdLogs').textContent = (data.lines||[]).join('\n') || 'No log lines yet.';
+    const el=$('#pdLogs'); el.scrollTop = el.scrollHeight;
+  }catch(e){ $('#pdLogs').textContent = 'Logs unavailable'; }
+}
+
+/* ---------------- result ---------------- */
+async function loadResult(){
+  try{
+    const res = await get(`/api/projects/${curProject}/result`);
+    if(!res || !res.video) return;
+    const v = $('#pdVideo');
+    v.src = `/api/projects/${curProject}/video`;
+    v.load();
+    $('#pdDownload').href = `/api/projects/${curProject}/video`;
+    $('#pdDownload').setAttribute('download', res.video.split('/').pop());
+    $('#pdReport').href = `/api/projects/${curProject}/report`;
+    if(res.poster){
+      $('#pdPoster').style.display = 'block';
+      $('#pdPosterImg').src = `/api/projects/${curProject}/poster`;
+    }
+    $('#pdResultGrid').innerHTML = `
+      <div class="stat"><div class="v">${fmtTime(res.duration)}</div><div class="k">duration</div></div>
+      <div class="stat"><div class="v">${fmtBytes(res.size_bytes)}</div><div class="k">file size</div></div>
+      <div class="stat"><div class="v">${esc(res.checks?.resolution||'—')}</div><div class="k">resolution</div></div>
+      <div class="stat"><div class="v">${esc(res.checks?.fps||'—')} fps</div><div class="k">frame rate</div></div>
+      <div class="stat"><div class="v">${esc(res.checks?.container||'—')}</div><div class="k">container</div></div>
+      <div class="stat"><div class="v">${res.checks?.decode_ok?'✓':'✕'}</div><div class="k">decode test</div></div>`;
+  }catch(e){}
+}
+/* project tabs */
+$$('#pdTabs button').forEach(b=>b.addEventListener('click', ()=>{
+  $$('#pdTabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  ['progress','activity','logs','result'].forEach(t=>{ $(`#pdTab-${t}`).style.display = t===b.dataset.tab? 'block':'none'; });
+  if(b.dataset.tab==='logs') loadLogs();
+}));
+
+/* ---------------- settings ---------------- */
+function openSettings(){ loadSettings(); }
+async function loadSettings(){
+  if(state.settingsTab==='llm') await refreshProviders();
+  if(state.settingsTab==='sources'){ await loadMediaApiStatus(); }
+  if(state.settingsTab==='system') { await refreshSystem(); await refreshUsage(); }
+}
+async function refreshProviders(){
+  try{ const d = await get('/api/settings/providers'); state.providers = d.providers||[]; }catch(e){ state.providers=[]; }
+  renderProviders();
+}
+function renderProviders(){
+  const el = $('#providerList');
+  if(!state.providers.length){ el.innerHTML = `<div class="empty" style="margin-top:14px">No LLM providers configured.<br>Add a provider in Settings to run the pipeline.</div>`; return; }
+  el.innerHTML = state.providers.map(p=>{
+    const h = p.health||{};
+    const led = h.status||'unknown';
+    const models = (p.models||[]).join(', ');
+    return `<div class="provider">
+      <div class="row1">
+        <span class="led ${led}"></span>
+        <div style="flex:1"><div class="pname">${esc(p.name)}</div>
+          <div class="ptype">${esc(p.type)} · priority ${p.priority}${p.base_url? ' · '+esc(p.base_url):''}</div></div>
+        <span class="badge ${p.enabled?'running':'cancelled'}">${p.enabled?'ENABLED':'DISABLED'}</span>
+      </div>
+      ${h.last_error?`<div style="font-size:11.5px;color:var(--err)">✕ ${esc(h.last_error)}</div>`:''}
+      ${h.last_latency_ms?`<div style="font-size:11.5px;color:var(--tx3)">last latency: ${h.last_latency_ms} ms${h.models_known? ' · models discovered':''}</div>`:''}
+      <div class="row2">
+        <button class="btn sm" onclick="editProvider('${p.id}')">✎ Edit</button>
+        <button class="btn sm" onclick="validateProvider('${p.id}')">⟳ Validate</button>
+        <button class="btn sm" onclick="toggleProvider('${p.id}',${!p.enabled})">${p.enabled?'Disable':'Enable'}</button>
+        <button class="btn sm danger" onclick="removeProvider('${p.id}')">Delete</button>
+      </div>
+      <div style="font-size:12px;color:var(--tx2)">Models: ${models? esc(models):'<i>none yet — Validate to discover</i>'}</div>
+    </div>`;
+  }).join('');
+}
+let pmModelOptions = [];
+
+function setProviderModelOptions(models, selected=''){
+  pmModelOptions = Array.from(new Set((models||[]).filter(Boolean)));
+  const el = $('#pmModel');
+  el.innerHTML = pmModelOptions.length
+    ? pmModelOptions.map(m => '<option value="' + esc(m) + '">' + esc(m) + '</option>').join('')
+    : '<option value="">No models discovered</option>';
+  el.disabled = !pmModelOptions.length;
+  $('#pmSave').disabled = !pmModelOptions.length;
+  if(selected && pmModelOptions.includes(selected)) el.value = selected;
+}
+
+async function loadProviderModels(){
+  const btn = $('#pmLoadModels');
+  const status = $('#pmModelStatus');
+  const key = $('#pmKey').value.trim();
+  const id = $('#pmId').value.trim();
+  const payload = {
+    id: id || undefined,
+    name: $('#pmName').value.trim() || 'Preview',
+    type: $('#pmType').value,
+    base_url: $('#pmBase').value.trim(),
+  };
+  if(key) payload.api_key = key;
+
+  btn.textContent='Loading…'; btn.disabled=true; status.textContent='Contacting provider…';
+  try{
+    const r = await post('/api/settings/providers/models', payload);
+    setProviderModelOptions(r.models||[]);
+    if(r.models?.length){
+      status.textContent = '✓ ' + r.models.length + ' model' + (r.models.length===1?'':'s') + ' found in ' + r.latency_ms + ' ms';
+      toast('✓ ' + r.models.length + ' models loaded', 'ok');
+    }else{
+      status.textContent = 'Provider returned no models.';
+      toast('No models returned by provider','err');
+    }
+  }catch(e){
+    status.textContent = e.message || 'Model discovery failed.';
+    toast(e.message,'err');
+  }finally{
+    btn.textContent='Load models'; btn.disabled=false;
+  }
+}
+
+async function validateProvider(id){
+  const btn = event.target; btn.textContent='…'; btn.disabled=true;
+  try{
+    const r = await post(`/api/settings/providers/${id}/validate`);
+    toast(r.ok? `✓ ${r.message}` : `✕ ${r.message}`, r.ok?'ok':'err');
+  }catch(e){ toast(e.message,'err'); }
+  finally{ refreshProviders(); }
+}
+async function toggleProvider(id, on){
+  try{ await post('/api/settings/providers', {id, enabled:on}); }catch(e){ toast(e.message,'err'); }
+  refreshProviders();
+}
+async function removeProvider(id){
+  if(!confirm('Remove this provider?')) return;
+  try{ await del('/api/settings/providers/'+id); }catch(e){ toast(e.message,'err'); }
+  refreshProviders();
+}
+function editProvider(id){
+  const p = state.providers.find(x=>x.id===id); if(!p) return;
+  $('#pmId').value = id; $('#pmName').value = p.name; $('#pmType').value = p.type;
+  $('#pmBase').value = p.base_url||''; $('#pmKey').value = '';
+  $('#pmPriority').value = p.priority;
+  $('#pmModelStatus').textContent = '';
+  $('#pmEnabled').classList.toggle('on', !!p.enabled);
+  setProviderModelOptions(p.models||[], p.default_model||'');
+  $('#provModalTitle').textContent = 'Edit provider';
+  $('#provModal').classList.add('open');
+}
+async function saveProvider(){
+  const payload = {
+    id: $('#pmId').value || undefined,
+    name: $('#pmName').value.trim() || 'Unnamed provider',
+    type: $('#pmType').value,
+    base_url: $('#pmBase').value.trim(),
+    priority: parseInt($('#pmPriority').value||'50')||50,
+    enabled: $('#pmEnabled').classList.contains('on'),
+  };
+  const model = $('#pmModel').value;
+  if(model) payload.default_model = model;
+  if(pmModelOptions.length) payload.models = pmModelOptions;
+  const key = $('#pmKey').value.trim();
+  if(key) payload.api_key = key;
+  try{
+    await post('/api/settings/providers', payload);
+    $('#provModal').classList.remove('open');
+    toast('Provider saved');
+    refreshProviders();
+  }catch(e){ toast(e.message,'err'); }
+}
+
+async function refreshSystem(){
+  try{ state.system = await get('/api/system/info'); }catch(e){ state.system=null; }
+  const s = state.system||{};
+  $('#sysInfo').innerHTML = `
+    <div class="stat"><div class="v">${esc(s.version||'—')}</div><div class="k">version</div></div>
+    <div class="stat"><div class="v">${s.termux?'Termux':'Linux/dev'}</div><div class="k">runtime</div></div>
+    <div class="stat"><div class="v">${esc(s.arch||'—')}</div><div class="k">architecture</div></div>
+    <div class="stat"><div class="v">${s.ffmpeg?'✓':'✕'}</div><div class="k">ffmpeg</div></div>
+    <div class="stat"><div class="v">${s.parakeet_asr?.ok?'✓':'✕'}</div><div class="k">NVIDIA ASR provider</div></div>
+    <div class="stat"><div class="v">${s.parakeet_asr?.ok?'✓':'✕'}</div><div class="k">Parakeet CTC ASR</div></div>
+    <div class="stat"><div class="v">${esc(s.host)}:${esc(s.port)}</div><div class="k">binding</div></div>`;
+  const st = s.storage||{};
+  $('#storageInfo').innerHTML = `
+    <div class="stat"><div class="v">${fmtBytes(st.permanent_total)}</div><div class="k">permanent (projects/models/outputs)</div></div>
+    <div class="stat"><div class="v">${fmtBytes(st.temporary_total)}</div><div class="k">temporary (working media)</div></div>`;
+  const doctor = await get('/api/doctor');
+  $('#doctorList').innerHTML = (doctor.checks||[]).map(c=>
+    `<div class="scraper"><span class="led ${c.ok?'ok':'err'}"></span>
+     <div class="sn">${esc(c.name)}<div class="sm">${esc(c.detail)}</div></div>
+     <span class="tag ${c.ok?'synth':''}">${c.ok?'OK':'MISSING'}</span></div>`).join('');
+}
+async function refreshUsage(){
+  try{
+    const d = await get('/api/settings/usage');
+    const rows = (d.recent||[]).slice().reverse().map(r=>`
+      <tr><td>${clock(r.ts)}</td><td>${esc(r.op||'')}</td><td>${esc(r.provider||'—')}/${esc(r.model||'—')}</td>
+      <td>${esc(r.status||'')}</td><td>${r.tokens_in||0}+${r.tokens_out||0}</td><td>${r.latency_ms??'—'} ms</td></tr>`).join('');
+    $('#usageTable').innerHTML = `<tr><th>time</th><th>operation</th><th>provider/model</th><th>status</th><th>tokens in+out</th><th>latency</th></tr>`+rows;
+  }catch(e){}
+}
+
+/* settings tabs */
+$$('#setTabs button').forEach(b=>b.addEventListener('click', ()=>{
+  $$('#setTabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  state.settingsTab = b.dataset.tab;
+  ['llm','sources','system'].forEach(t=>{ $(`#setTab-${t}`).style.display = t===b.dataset.tab?'block':'none'; });
+  loadSettings();
+}));
+
+/* provider modal */
+$('#addProviderBtn').addEventListener('click', ()=>{
+  $('#pmId').value=''; $('#pmName').value=''; $('#pmBase').value=''; $('#pmKey').value='';
+  $('#pmPriority').value=50; $('#pmType').value='openai_compatible';
+  $('#pmModelStatus').textContent='';
+  setProviderModelOptions([]);
+  $('#pmEnabled').classList.add('on');
+  $('#provModalTitle').textContent='Add provider';
+  $('#provModal').classList.add('open');
+});
+$('#pmCancel').addEventListener('click', ()=>$('#provModal').classList.remove('open'));
+$('#pmSave').addEventListener('click', saveProvider);
+$('#pmLoadModels').addEventListener('click', loadProviderModels);
+$('#pmEnabled').addEventListener('click', ()=>$('#pmEnabled').classList.toggle('on'));
+['pmType','pmBase','pmKey'].forEach(id=>{
+  $('#' + id).addEventListener('input', ()=>{
+    setProviderModelOptions([]);
+    $('#pmModelStatus').textContent='';
+  });
+});
+
+/* system actions */
+$('#doctorRefresh').addEventListener('click', refreshSystem);
+// Two orphaned handler bodies (self-healing probe, diagnosis report download)
+// sat here with their addEventListener heads already deleted -- referencing a
+// removed endpoint and an undefined `r`. They were a hard syntax error that
+// prevented the entire main script from executing.
+$('#doctorFixBtn').addEventListener('click', async ()=>{
+  try{
+    const r = await post('/api/doctor/fix');
+    toast(r.message || (r.started ? 'Repair started.' : 'No repair was started.'));
+  }catch(e){ toast(e.message,'err'); }
+});
+$('#stopServerBtn').addEventListener('click', async ()=>{
+  if(!confirm('Stop the Project YT server?')) return;
+  try{
+    const r = await post('/api/server/stop');
+    if(r.stopping) toast('Server stopping…');
+    else toast(r.message || 'Server did not stop.','err');
+  }catch(e){ toast(e.message,'err'); }
+});
+
+/* nav */
+$$('.nav button').forEach(b=>b.addEventListener('click', ()=>{
+  const map = {dash:'#/', projects:'#/projects', settings:'#/settings'};
+  location.hash = map[b.dataset.nav];
+}));
+
+/* startup */
+(async function boot(){
+  initDash();
+  try{ const h = await get('/api/health'); $('#srvLabel').textContent = h.version; }
+  catch(e){ $('#srvLabel').textContent='offline'; $('#srvDot').className='dot err'; }
+  route();
+  loadSourceChoices();
+  refreshResources();
+  scheduleResources();
+  setInterval(()=>{ if(curProject && location.hash.startsWith('#/project/')) loadLogs(); }, 8000);
+})();
+</script>
+
+</body>
+</html>

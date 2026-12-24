@@ -1,0 +1,320 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# ============================================================
+#  Project YT launcher — `yt` from any directory (native Termux)
+#  Commands: yt [start] | stop | status | restart | doctor [--fix]
+#            | hardware [--selftest] | keys [--status|--check] | open | version | install
+#  No root required. No systemd. No cd needed.
+# ============================================================
+set -u
+
+# Resolve the REAL location of this script even when invoked through the
+# $PREFIX/bin/yt symlink (the launcher `install` command creates it).
+# Without this, $0 points into the bin directory and every command below
+# would run from the wrong directory (ModuleNotFoundError: bootstrap).
+_SELF="$0"
+while [ -L "$_SELF" ]; do
+  _DIR="$(cd "$(dirname "$_SELF")" && pwd)"
+  _NEXT="$(readlink "$_SELF")"
+  case "$_NEXT" in
+    /*) _SELF="$_NEXT" ;;
+    *)  _SELF="$_DIR/$_NEXT" ;;
+  esac
+done
+APP_DIR="$(cd "$(dirname "$_SELF")/.." && pwd)"
+PROJECT_YT_HOME="${PROJECT_YT_HOME:-$HOME/.project-yt}"
+PYTHON="${PYTHON:-python3}"
+PID_FILE="$PROJECT_YT_HOME/run/server.pid"
+LOG_FILE="$PROJECT_YT_HOME/logs/server.log"
+
+export PROJECT_YT_HOME
+
+say()  { printf '%s\n' "$*"; }
+err()  { printf '✗ %s\n' "$*" >&2; exit 1; }
+
+server_pid() {
+  local pid cmdline
+  # 1) Trust the PID file only when it is actually our server.
+  if [ -f "$PID_FILE" ]; then
+    pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      if [ -r "/proc/$pid/cmdline" ]; then
+        cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+        case "$cmdline" in
+          *"server.main"*|*"ytv2.server"*) printf '%s\n' "$pid"; return 0 ;;
+        esac
+      else
+        printf '%s\n' "$pid"; return 0
+      fi
+    fi
+  fi
+
+  # 2) Recover an orphaned v2 server that survived a launcher restart.
+  #    Restrict the match to our exact module and then verify port 8642 (or
+  #    the configured port). This prevents touching unrelated Python apps.
+  while read -r pid; do
+    [ -n "$pid" ] || continue
+    if [ -r "/proc/$pid/cmdline" ]; then
+      cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+      case "$cmdline" in
+        *"python"*"-m server.main"*) ;;
+        *) continue ;;
+      esac
+    fi
+    printf '%s\n' "$pid"
+    return 0
+  done < <({ pgrep -f "python.*-m server[.]main" 2>/dev/null || true; pgrep -f "python.*-m ytv2[.]server" 2>/dev/null || true; } | sort -nu)
+
+  return 1
+}
+
+is_running() {
+  adopt_server_pid >/dev/null 2>&1
+}
+
+adopt_server_pid() {
+  local pid
+  pid="$(server_pid 2>/dev/null || true)"
+  if [ -n "$pid" ]; then
+    mkdir -p "$PROJECT_YT_HOME/run"
+    printf '%s\n' "$pid" > "$PID_FILE"
+    printf '%s\n' "$pid"
+    return 0
+  fi
+  return 1
+}
+
+port() {
+  "$PYTHON" - "$APP_DIR" <<'PYEOF' 2>/dev/null || echo 8642
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+try:
+    from app import config
+    cfg = config.load()
+    print(cfg.get("server", {}).get("port", 8642))
+except Exception:
+    print(8642)
+PYEOF
+}
+
+doctor() {
+  cd "$APP_DIR" || err "cannot cd to $APP_DIR"
+  "$PYTHON" -m bootstrap.doctor
+}
+
+doctor_fix() {
+  cd "$APP_DIR" || err "cannot cd to $APP_DIR"
+  "$PYTHON" -m bootstrap.installer
+}
+
+port_open() {
+  # portable port probe (no nc dependency): python socket check
+  "$PYTHON" - "$1" <<'PYEOF' 2>/dev/null
+import socket, sys
+s = socket.socket()
+s.settimeout(1.0)
+try:
+    s.connect(("127.0.0.1", int(sys.argv[1])))
+    print("open")
+except OSError:
+    print("closed")
+finally:
+    s.close()
+PYEOF
+}
+
+start_server() {
+  cd "$APP_DIR" || err "cannot cd to $APP_DIR"
+  if is_running; then
+    say "Project YT is already running (pid $(cat "$PID_FILE"))."
+    say "URL: http://127.0.0.1:$(port)"
+    return 0
+  fi
+  mkdir -p "$PROJECT_YT_HOME/run" "$PROJECT_YT_HOME/logs"
+
+  # --- first-run environment gate -------------------------------
+  local verdict
+  verdict="$("$PYTHON" -m bootstrap.doctor 2>/dev/null | grep -c '^!' || true)"
+  if [ "$verdict" != "0" ]; then
+    say ""
+    say "PROJECT YT FIRST RUN"
+    say "Missing runtime components detected — installing now…"
+    if ! "$PYTHON" -m bootstrap.installer; then
+      say "! Bootstrap could not finish. The server will start anyway so you"
+      say "  can configure it — run 'yt doctor --fix' later to finish setup."
+    fi
+    say ""
+  fi
+
+  # --- launch ----------------------------------------------------
+  # Keep the CPU awake while Project YT is doing long media/network work.
+  # This is optional because Termux:API may not be installed on every device.
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock >/dev/null 2>&1 || true
+  fi
+  say "Starting Project YT server…"
+  rm -f "$PID_FILE"
+  nohup "$PYTHON" -m server.main >"$LOG_FILE" 2>&1 &
+  local p pwait=45
+  p="$(port)"
+  while [ $pwait -gt 0 ]; do
+    sleep 1
+    pwait=$((pwait - 1))
+    # prefer the self-reported pid file (written by the server itself)
+    if [ -f "$PID_FILE" ]; then
+      local pid
+      pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "$(port_open "$p")" = "open" ]; then
+        break
+      fi
+    fi
+    # A v2 server does not create the legacy PID file. As soon as the
+    # exact Project YT module is running and our configured port is open,
+    # adopt its PID and finish startup immediately.
+    if { pgrep -f "python.*-m server[.]main" >/dev/null 2>&1 || pgrep -f "python.*-m ytv2[.]server" >/dev/null 2>&1; } && [ "$(port_open "$p")" = "open" ]; then
+      adopt_server_pid >/dev/null
+      break
+    fi
+    if grep -q "address already in use" "$LOG_FILE" 2>/dev/null; then
+      say "Port $p already in use — an instance may already be running."
+      if [ "$(port_open "$p")" = "open" ]; then
+        adopt_server_pid >/dev/null || true
+        return 0
+      fi
+    fi
+    if ! pgrep -f "python.*-m server[.]main" >/dev/null 2>&1; then
+      if [ ! -f "$PID_FILE" ]; then
+        err "server exited — check $LOG_FILE"
+      fi
+    fi
+  done
+  say ""
+  say "PROJECT YT"
+  say "✓ Server ready"
+  say "  URL: http://127.0.0.1:$p"
+  say ""
+  if command -v termux-open-url >/dev/null 2>&1; then
+    termux-open-url "http://127.0.0.1:$p" 2>/dev/null || true
+  fi
+}
+
+_child_pids() {
+  # Return direct children only. The caller walks this tree recursively so
+  # FFmpeg/Whisper descendants are stopped with their Project YT parent.
+  pgrep -P "$1" 2>/dev/null || true
+}
+
+_stop_tree() {
+  local parent="$1" sig="$2" child
+  while read -r child; do
+    [ -n "$child" ] || continue
+    _stop_tree "$child" "$sig"
+  done < <(_child_pids "$parent")
+  kill -"$sig" "$parent" 2>/dev/null || true
+}
+
+stop_server() {
+  if ! is_running; then
+    say "Project YT is not running."
+    return 0
+  fi
+  local pid
+  pid="$(cat "$PID_FILE")"
+  say "Stopping Project YT (pid $pid)…"
+
+  # First stop the deepest Project YT descendants, then the server itself.
+  # Walking only from the verified server PID means unrelated Termux/Chrome/
+  # Desktop Commander processes cannot be touched.
+  _stop_tree "$pid" TERM
+  local i=0
+  while kill -0 "$pid" 2>/dev/null && [ $i -lt 15 ]; do
+    sleep 1; i=$((i + 1))
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    _stop_tree "$pid" KILL
+  fi
+  rm -f "$PID_FILE"
+  if command -v termux-wake-unlock >/dev/null 2>&1; then
+    termux-wake-unlock >/dev/null 2>&1 || true
+  fi
+  say "✓ Stopped. Projects remain resumable."
+}
+
+status_cmd() {
+  if is_running; then
+    say "✓ running — pid $(cat "$PID_FILE") — http://127.0.0.1:$(port)"
+  else
+    say "✗ not running"
+  fi
+}
+
+open_ui() {
+  local url="http://127.0.0.1:$(port)"
+  if command -v termux-open-url >/dev/null 2>&1; then
+    termux-open-url "$url"
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url" 2>/dev/null || true
+  else
+    say "URL: $url"
+  fi
+}
+
+install_launcher() {
+  local target
+  if command -v termux-setup-storage >/dev/null 2>&1; then
+    target="$PREFIX/bin/yt"
+  else
+    target="$HOME/.local/bin/yt"
+    mkdir -p "$HOME/.local/bin"
+  fi
+  ln -sf "$APP_DIR/launcher/yt" "$target"
+  ln -sf "$APP_DIR/launcher/ytkeys" "${target%/*}/ytkeys"
+  say "✓ Launcher installed → $target"
+  say "✓ API diagnostic command installed → ${target%/*}/ytkeys"
+  say "  Now run: yt"
+  say "  Check media APIs with: ytkeys --check"
+}
+
+case "${1:-start}" in
+  start)        start_server ;;
+  stop)         stop_server ;;
+  restart)      stop_server; start_server ;;
+  status)       status_cmd ;;
+  doctor)
+    if [ "${2:-}" = "--fix" ] || [ "${2:-}" = "fix" ]; then
+      doctor_fix
+    else
+      doctor
+    fi
+    ;;
+  open)         open_ui ;;
+  hardware)
+    cd "$APP_DIR" || err "cannot cd to $APP_DIR"
+    "$PYTHON" scripts/hardware_audit.py "${2:-}"
+    ;;
+  version)
+    cd "$APP_DIR" && "$PYTHON" -c "from app.version import APP_NAME, APP_VERSION, BUILD_ID; print(f'{APP_NAME} {APP_VERSION} ({BUILD_ID})')"
+    ;;
+  keys|ytkeys)
+    shift
+    cd "$APP_DIR" && "$PYTHON" -m bootstrap.api_check "$@"
+    ;;
+  scrapers)
+    say "Legacy scraper checks have been retired."
+    say "Use: ytkeys --check"
+    ;;
+  install)      install_launcher ;;
+  *)
+    say "Project YT — usage:"
+    say "  yt               start server (first run installs dependencies)"
+    say "  yt stop          gracefully stop the server"
+    say "  yt status        show server status"
+    say "  yt restart       stop then start"
+    say "  yt doctor        environment check"
+    say "  yt doctor --fix  install missing runtime components"
+    say "  yt hardware      show real hardware backends"
+    say "  yt hardware --selftest  probe NNAPI compute"
+    say "  yt open          open the UI in the browser"
+    say "  yt version       show version"
+    say "  yt install       install the launcher into PATH"
+    ;;
+esac

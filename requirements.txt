@@ -1,0 +1,21 @@
+# Project YT runtime requirements
+# Core server stack (installed from PyPI):
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+requests>=2.31
+
+# TERMUX/ANDROID NOTE: pydantic v2's compiled core (pydantic-core) has no
+# bionic-compatible wheel, and fastapi>=0.126.0 requires pydantic>=2.7 —
+# so on Termux the bootstrap installs `pydantic<2` + `fastapi==0.125.0`
+# (the last v1-compatible fastapi). See bootstrap/installer.py
+# install_core_deps(). On normal Linux/macOS/Windows the latest stack
+# works (glibc/musl wheels exist).
+#
+# Speech recognition is cloud-only NVIDIA Parakeet CTC ASR.
+# Provider credentials are read from the existing API Manager secrets.
+# No local speech model, whisper.cpp binary, or model download is used.
+
+# Optional development/testing extras (NOT needed at runtime):
+#   pytest, gTTS
+httpx>=0.27,<1

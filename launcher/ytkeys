@@ -1,0 +1,10 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Project YT media API diagnostics command
+SELF="$0"
+while [ -L "$SELF" ]; do
+  DIR="$(cd "$(dirname "$SELF")" && pwd)"
+  NEXT="$(readlink "$SELF")"
+  case "$NEXT" in /*) SELF="$NEXT";; *) SELF="$DIR/$NEXT";; esac
+done
+APP_DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+exec "$APP_DIR/launcher/yt" keys "$@"
