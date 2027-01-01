@@ -325,8 +325,11 @@ def _cache_get(provider: str, kind: str, query: str) -> list[dict] | None:
                 if isinstance(row, dict) and float(row.get("expires") or 0) > now and isinstance(row.get("rows"), list):
                     _CACHE[cache_key] = (float(row["expires"]), row["rows"])
             _CACHE_LOADED = True
+        now = time.time()
+        for stale_key in [k for k, (exp, _val) in _CACHE.items() if exp <= now]:
+            _CACHE.pop(stale_key, None)
         item = _CACHE.get(key)
-        if item and item[0] > time.time():
+        if item and item[0] > now:
             return [dict(x) for x in item[1] if isinstance(x, dict)]
     return None
 
@@ -337,10 +340,15 @@ def _cache_put(provider: str, kind: str, query: str, rows: list[dict], *,
     expires = time.time() + int(ttl_s if ttl_s is not None else SPECS[provider]["ttl"])
     with _LOCK:
         _CACHE[key] = (expires, [dict(x) for x in rows])
-        # Bounded on-disk cache; longer-lived Pixabay rows retain the required 24h TTL.
+        # Bounded cache: drop expired rows and evict the entries closest to
+        # expiry first, in memory and on disk.
         now = time.time()
-        clean = {k: {"expires": exp, "rows": val}
-                 for k, (exp, val) in list(_CACHE.items())[-1000:] if exp > now}
+        for stale_key in [k for k, (exp, _val) in _CACHE.items() if exp <= now]:
+            _CACHE.pop(stale_key, None)
+        if len(_CACHE) > 1000:
+            for stale_key, _val in sorted(_CACHE.items(), key=lambda kv: kv[1][0])[:len(_CACHE) - 1000]:
+                _CACHE.pop(stale_key, None)
+        clean = {k: {"expires": exp, "rows": val} for k, (exp, val) in _CACHE.items()}
         _atomic_json(_cache_path(), clean)
 
 
@@ -793,9 +801,10 @@ def snapshot() -> dict:
             } for i, k in enumerate(ids)],
         }
         categories[category].append(item)
+    # Music uses the same audio providers; derive it by id, never by list index.
     categories["music"] = [
-        {**categories["sfx"][0], "category": "music"},
-        {**categories["sfx"][1], "category": "music"},
+        {**item, "category": "music"}
+        for item in categories["sfx"] if item["id"] in {"soundza", "freesound"}
     ]
     summary = {}
     for cat, items in categories.items():
@@ -871,12 +880,22 @@ def resolve_download(candidate: dict) -> tuple[str, dict]:
     key = _secret(key_id)
     if not key:
         raise RuntimeError("Soundza download credential is missing")
+    # Never send the bearer credential to a candidate-supplied host or across
+    # a redirect. Only the provider's own API host may receive it.
+    if urlsplit(url).hostname != "api.soundza.com":
+        raise RuntimeError("Soundza download URL host is not api.soundza.com")
     response = requests.get(url, headers={"Authorization": "Bearer " + key},
-                            timeout=15, allow_redirects=True, stream=True)
-    response.raise_for_status()
-    final_url = response.url
-    response.close()
-    return final_url, {}
+                            timeout=15, allow_redirects=False, stream=True)
+    try:
+        if response.status_code in (301, 302, 303, 307, 308):
+            location = response.headers.get("Location") or response.headers.get("location") or ""
+            if not location.startswith(("https://", "http://")):
+                raise RuntimeError("Soundza redirect has no valid URL")
+            return location, {}
+        response.raise_for_status()
+        return response.url, {}
+    finally:
+        response.close()
 
 
 def status_report() -> list[dict]:
@@ -1022,7 +1041,7 @@ def search_images(query: str, limit: int = 8, timeout_s: float = 10.0) -> list[d
     Results are cached for 24 hours. Full images are not fetched here; callers
     must preview-screen a shortlist with the vision model before downloading.
     """
-    q = re.sub(r"\\s+", " ", str(query or "")).strip()[:100]
+    q = re.sub(r"\s+", " ", str(query or "")).strip()[:100]
     if not q:
         return []
     n = max(1, min(12, int(limit)))

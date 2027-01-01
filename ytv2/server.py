@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from . import config, media, pipeline, god_healer, media_apis
 from app import storage
+from app.version import APP_VERSION as RELEASE_VERSION, BUILD_ID as RELEASE_BUILD_ID
 
 APP_NAME = "Project YT"
 APP_VERSION = "2.0.0-deterministic"
@@ -174,7 +175,8 @@ async def index():
 
 @app.get("/api/health")
 async def health():
-    return {"ok":True,"app":APP_NAME,"version":APP_VERSION,"time":time.time()}
+    return {"ok":True,"app":APP_NAME,"version":APP_VERSION,
+            "release":RELEASE_VERSION,"build":RELEASE_BUILD_ID,"time":time.time()}
 
 def _parakeet_provider_status() -> dict:
     try:
@@ -1250,13 +1252,22 @@ async def upsert_provider(payload:dict):
     for key in ("id","name","type","base_url","priority","enabled","default_model","models"):
         if key in payload: row[key]=payload[key]
     row["id"]=pid; row.setdefault("name","Provider")
-    row.setdefault("type","openai_compatible"); row.setdefault("enabled",True)
+    row.setdefault("type","openai_compatible")
+    try:
+        row["priority"]=int(row.get("priority", 50))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "priority must be an integer")
+    enabled = row.get("enabled", True)
+    if isinstance(enabled, str):
+        enabled = enabled.strip().lower() in {"1", "true", "yes", "on"}
+    row["enabled"] = bool(enabled)
     key=payload.get("api_key")
 
     if key:
-        secrets=config.secrets()
-        secrets[pid]=str(key)
-        config.atomic_json(config.SECRETS,secrets)
+        try:
+            config.set_secret(pid, str(key))
+        except ValueError as exc:
+            raise HTTPException(500, f"secrets.json is corrupt; key was not saved: {exc}") from exc
     if old:
         rows[rows.index(old)]=row
     else:
@@ -1265,12 +1276,20 @@ async def upsert_provider(payload:dict):
     return {"ok":True,"provider":_provider_view(row)}
 
 def _models(base:str,key:str)->tuple[list[str],int]:
+    from urllib.parse import urlsplit
+    parsed = urlsplit(str(base or "").strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("base URL must use http:// or https:// with a host")
     url=base.rstrip("/")
     if not url.endswith("/models"): url += "/models"
     req=urllib.request.Request(url,headers={"Authorization":"Bearer "+key})
     t=time.time()
     with urllib.request.urlopen(req,timeout=20) as r:
-        data=json.loads(r.read().decode("utf-8","replace"))
+        # Bound the response so a huge or hostile body cannot exhaust phone RAM.
+        raw = r.read(2_000_000 + 1)
+    if len(raw) > 2_000_000:
+        raise ValueError("models response is too large")
+    data=json.loads(raw.decode("utf-8","replace"))
     models=[str(x["id"]) for x in data.get("data",[]) if isinstance(x,dict) and x.get("id")]
     return models,round((time.time()-t)*1000)
 
@@ -1343,7 +1362,10 @@ async def validate_provider(pid:str,payload:dict|None=None):
 async def delete_provider(pid:str):
     c=config.load(); c["providers"]=[p for p in c.get("providers",[]) if p.get("id")!=pid]
     config.save(c)
-    s=config.secrets(); s.pop(pid,None); config.atomic_json(config.SECRETS,s)
+    try:
+        config.set_secret(pid, None)
+    except ValueError:
+        pass
     return {"ok":True}
 
 @app.get("/api/settings/healer")
@@ -1399,6 +1421,7 @@ async def usage():
                              "status":"ok","latency_ms":x["llm_repair"].get("latency_s",0)*1000})
         except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             logging.getLogger("ytv2.server").debug("usage record ignored: %s", exc)
+    rows.sort(key=lambda r: float(r.get("ts") or 0))
     return {"recent":rows[-60:],"totals":{"calls":len(rows)}}
 
 @app.get("/api/media/apis")

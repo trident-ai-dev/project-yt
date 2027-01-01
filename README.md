@@ -16,9 +16,9 @@ Project YT runs its server and video rendering on the phone. It is not an offlin
 
 ## Android app (APK)
 
-Download [ProjectYT-1.1.0.apk](releases/ProjectYT-1.1.0.apk) and install it on your Android phone.
+Download [ProjectYT-1.1.1.apk](releases/ProjectYT-1.1.1.apk) and install it on your Android phone.
 
-The app opens the full Project YT studio in a native WebView with a phone file picker, back-button navigation and MP4 download to your Downloads folder. The video engine still runs on the phone, so the app needs a one-time Termux setup (the app has a setup screen and a button to start the server). After setup, the app opens straight into the studio.
+The app opens the full Project YT studio in a native WebView with a phone file picker, back-button navigation and MP4 download saved to the app downloads folder. The video engine still runs on the phone, so the app needs a one-time Termux setup (the app has a setup screen and a button to start the server). After setup, the app opens straight into the studio.
 
 The local UI is also installable as a PWA from Chrome (manifest, icons and offline shell cache are included).
 

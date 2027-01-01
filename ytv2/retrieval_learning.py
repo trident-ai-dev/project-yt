@@ -20,6 +20,12 @@ _LAST_SAVE = 0.0
 _SUCCESS = {"search_hit", "vision_pass", "download_ok", "accepted"}
 _FAILURE = {"vision_reject", "download_fail", "api_error", "empty", "unknown"}
 _API_OUTCOMES = {"api_hit", "api_empty", "api_error", "cache_hit"}
+_KIND_ALIASES = {"image": "image", "photo": "image", "still": "image", "sfx": "sfx",
+                 "music": "music", "audio": "sfx", "video": "video"}
+
+
+def _norm_kind(kind: str) -> str:
+    return _KIND_ALIASES.get(str(kind or "").lower(), "video")
 
 
 def _path() -> Path:
@@ -97,7 +103,7 @@ def record(kind: str, provider: str, query: str, outcome: str, *,
            elapsed_s: float = 0.0, bytes_count: int = 0,
            ram_mb: float = 0.0, phase: str = "") -> None:
     """Record a bounded aggregate outcome; never persist media or raw API results."""
-    kind = "image" if str(kind).lower() in {"image", "photo", "still"} else "video"
+    kind = _norm_kind(kind)
     provider = (str(provider or "unknown").lower()[:40])
     family = _family(query)
     key = f"{kind}|{provider}|{family}"
@@ -157,7 +163,7 @@ def record(kind: str, provider: str, query: str, outcome: str, *,
 
 def posterior(kind: str, provider: str, query: str) -> float:
     """Beta(1+s,1+f) success probability, used only for retrieval ordering."""
-    key = f"{'image' if kind in {'image','photo','still'} else 'video'}|{str(provider or 'unknown').lower()}|{_family(query)}"
+    key = f"{_norm_kind(kind)}|{str(provider or 'unknown').lower()}|{_family(query)}"
     row = _load()["strategies"].get(key) or {}
     s = max(0, int(row.get("successes") or 0))
     f = max(0, int(row.get("failures") or 0))
@@ -166,7 +172,7 @@ def posterior(kind: str, provider: str, query: str) -> float:
 
 def strategy_score(kind: str, provider: str, query: str) -> float:
     row = _load()["strategies"].get(
-        f"{'image' if kind in {'image','photo','still'} else 'video'}|{str(provider or 'unknown').lower()}|{_family(query)}"
+        f"{_norm_kind(kind)}|{str(provider or 'unknown').lower()}|{_family(query)}"
     ) or {}
     p = posterior(kind, provider, query)
     latency = float(row.get("elapsed_ewma_s") or 0)
@@ -185,11 +191,14 @@ def rank_candidates(candidates: list[dict], kind: str, query: str) -> list[dict]
 
 
 def snapshot() -> dict:
-    rows = list(_load()["strategies"].values())
+    with _LOCK:
+        rows = [dict(x) for x in _load()["strategies"].values()]
     return {
         "version": 1,
         "model_training": False,
         "strategy_count": len(rows),
-        "video": [dict(x) for x in rows if x.get("kind") == "video"],
-        "image": [dict(x) for x in rows if x.get("kind") == "image"],
+        "video": [x for x in rows if x.get("kind") == "video"],
+        "image": [x for x in rows if x.get("kind") == "image"],
+        "sfx": [x for x in rows if x.get("kind") == "sfx"],
+        "music": [x for x in rows if x.get("kind") == "music"],
     }

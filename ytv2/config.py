@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 from pathlib import Path
 
 HOME = Path(os.environ.get("PROJECT_YT_HOME", str(Path.home() / ".project-yt"))).expanduser()
@@ -22,51 +23,94 @@ def _tool_path(name: str) -> Path:
 YTDLP = _tool_path("yt-dlp")
 FFMPEG = _tool_path("ffmpeg")
 FFPROBE = _tool_path("ffprobe")
+_LOCK = threading.RLock()
+
 
 def load() -> dict:
-    data = json.loads(CONFIG.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("Project YT config.json must contain a JSON object")
-    return data
+    """Read config.json. A missing file means defaults; corrupt JSON raises."""
+    with _LOCK:
+        try:
+            text = CONFIG.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return {}
+        data = json.loads(text)
+        if not isinstance(data, dict):
+            raise ValueError("config.json must contain a JSON object")
+        return data
+
 
 def save(cfg: dict) -> None:
-    CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix="config.", suffix=".tmp", dir=CONFIG.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(cfg, fh, indent=2)
-            fh.write("\n")
-        os.replace(tmp, CONFIG)
-    finally:
+    with _LOCK:
+        CONFIG.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix="config.", suffix=".tmp", dir=CONFIG.parent)
         try:
-            os.unlink(tmp)
-        except OSError:
-            pass
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(cfg, fh, indent=2)
+                fh.write("\n")
+            os.replace(tmp, CONFIG)
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _read_secrets_strict() -> dict:
+    """Missing file means no keys; a corrupt file must never be overwritten."""
+    try:
+        text = SECRETS.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise ValueError("secrets.json must contain a JSON object")
+    return data
+
 
 def secrets() -> dict:
     try:
-        data = json.loads(SECRETS.read_text(encoding="utf-8"))
+        data = _read_secrets_strict()
         try:
             SECRETS.chmod(0o600)
         except OSError:
             pass
-        return data if isinstance(data, dict) else {}
+        return data
     except (OSError, ValueError, TypeError):
         return {}
+
+
+def set_secret(provider_id: str, value: str | None) -> None:
+    """Atomic single-key update. Refuses to wipe keys on a corrupt file."""
+    with _LOCK:
+        data = _read_secrets_strict()
+        if value:
+            data[str(provider_id)] = str(value)
+        else:
+            data.pop(str(provider_id), None)
+        atomic_json(SECRETS, data)
+
 
 def provider_records() -> list[dict]:
     rows = []
     providers = load().get("providers", [])
     if not isinstance(providers, list):
         raise ValueError("Project YT config providers must be a list")
+    sec = secrets()
     for p in providers:
         if not isinstance(p, dict):
             continue
         if p.get("enabled", True):
             q = dict(p)
-            q["api_key"] = secrets().get(q.get("id", ""), "")
+            q["api_key"] = sec.get(q.get("id", ""), "")
             rows.append(q)
-    rows.sort(key=lambda x: int(x.get("priority", 50)))
+
+    def _priority(item: dict) -> int:
+        try:
+            return int(item.get("priority", 50))
+        except (TypeError, ValueError):
+            return 50
+
+    rows.sort(key=_priority)
     return rows
 
 def scraper_enabled(category: str, selected: list[str] | None) -> bool:

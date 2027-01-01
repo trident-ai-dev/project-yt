@@ -749,7 +749,10 @@ def _probe_uncached(path: str) -> dict[str, Any]:
         FFPROBE, "-v", "error", "-print_format", "json",
         "-show_format", "-show_streams", _safe_path(path),
     ]
-    res = subprocess.run(cmd, capture_output=True, timeout=120, text=True)
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=120, text=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"ffprobe failed for {path}: {exc}") from exc
     if res.returncode != 0:
         raise RuntimeError(f"ffprobe failed for {path}: {(res.stderr or '')[-400:]}")
     raw = json.loads(res.stdout or "{}")

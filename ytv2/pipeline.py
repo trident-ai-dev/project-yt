@@ -11,6 +11,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait, FIRST_COMPLETED, TimeoutError as FuturesTimeoutError
 from pathlib import Path
+from typing import Any
 from . import config, llm, media, horror, audio_director, audio_policy, god_healer
 
 logger = logging.getLogger("ytv2.pipeline")
@@ -11561,10 +11562,14 @@ def run(pid: str) -> None:
                                     reuse_candidates=previous_music_picks + global_music_candidates,
                                     budget_s=music_budget,
                                 )
+                                _known_music_ids = {
+                                    media._music_candidate_identity(x)
+                                    for x in global_music_candidates
+                                }
                                 for candidate in fresh_music_candidates:
                                     music_id = media._music_candidate_identity(candidate)
-                                    if music_id and music_id not in music_seen_ids:
-                                        global_music_candidates.append(dict(candidate)); music_seen_ids.add(music_id)
+                                    if music_id and music_id not in _known_music_ids:
+                                        global_music_candidates.append(dict(candidate)); _known_music_ids.add(music_id)
                                 music_recovery_candidates = list(global_music_candidates)
                         except Exception as music_exc:
                             pick = None

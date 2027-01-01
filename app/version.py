@@ -1,6 +1,6 @@
 """Project YT — version constants."""
 APP_NAME = "Project YT"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 PROMPT_VERSION = "1.0"
 SCHEMA_VERSION = "1.0"
-BUILD_ID = "yt-public-20270101"
+BUILD_ID = "yt-public-20270101-2"

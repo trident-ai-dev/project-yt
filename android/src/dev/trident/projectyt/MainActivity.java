@@ -7,17 +7,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -35,10 +33,13 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Project YT Android shell: local WebView UI with a setup screen when the server is off. */
+/** Project YT Android shell: local WebView studio with a setup screen when the server is off. */
 public class MainActivity extends Activity {
-    private static final String BASE = "http://127.0.0.1:8642/";
+    private static final String HOST = "127.0.0.1";
+    private static final int PORT = 8642;
+    private static final String BASE = "http://" + HOST + ":" + PORT + "/";
     private static final int FILE_CHOOSER = 4101;
     private ValueCallback<Uri[]> fileCallback;
 
@@ -46,13 +47,12 @@ public class MainActivity extends Activity {
     private View setupView;
     private TextView status;
     private Button retryButton;
+    private final AtomicBoolean probing = new AtomicBoolean(false);
+    private volatile boolean destroyed = false;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4102);
-        }
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#070a12"));
         WebSettings s = web.getSettings();
@@ -60,12 +60,13 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setSupportMultipleWindows(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " ProjectYTApp/1.1.0");
+        s.setUserAgentString(s.getUserAgentString() + " ProjectYTApp/1.1.1");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -73,16 +74,27 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if ("127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost())) return false;
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
-                } catch (ActivityNotFoundException ignored) { }
+                if (isLocal(u)) return false;
+                String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+                if (scheme.equals("http") || scheme.equals("https")) {
+                    try {
+                        Intent out = new Intent(Intent.ACTION_VIEW, u);
+                        out.addCategory(Intent.CATEGORY_BROWSABLE);
+                        startActivity(out);
+                    } catch (ActivityNotFoundException ignored) { }
+                }
                 return true;
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) showSetup("Server not reachable. Start Project YT, then retry.");
+                if (req.isForMainFrame()) showSetup("Server not reachable. Start Project YT, then tap connect.");
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                showSetup("The in-app browser closed unexpectedly. Tap connect to reload.");
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -93,11 +105,23 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("*/*");
-                pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
-                        "audio/*", "video/*", "application/octet-stream"});
+                String[] accepted = params.getAcceptTypes();
+                boolean hasAccepted = false;
+                if (accepted != null) {
+                    for (String a : accepted) {
+                        if (a != null && !a.trim().isEmpty()) hasAccepted = true;
+                    }
+                }
+                if (hasAccepted && accepted.length == 1 && accepted[0] != null
+                        && !accepted[0].contains(",")) {
+                    pick.setType(accepted[0]);
+                } else {
+                    pick.setType("*/*");
+                    pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                            "audio/*", "video/*", "application/octet-stream"});
+                }
                 try {
-                    startActivityForResult(Intent.createChooser(pick, "Choose narration audio"), FILE_CHOOSER);
+                    startActivityForResult(Intent.createChooser(pick, "Choose file"), FILE_CHOOSER);
                     return true;
                 } catch (ActivityNotFoundException e) {
                     fileCallback = null;
@@ -110,30 +134,49 @@ public class MainActivity extends Activity {
             public void onDownloadStart(String url, String userAgent, String contentDisposition,
                                         String mimeType, long contentLength) {
                 try {
-                    String name = "project-yt-video.mp4";
-                    if (contentDisposition != null) {
-                        int i = contentDisposition.indexOf("filename=");
-                        if (i >= 0) {
-                            name = contentDisposition.substring(i + 9).replace("\"", "").trim();
-                            if (name.isEmpty()) name = "project-yt-video.mp4";
-                        }
+                    Uri uri = Uri.parse(url);
+                    if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme())) return;
+                    String guessed = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                    String name = guessed == null ? "project-yt-video.mp4" : guessed;
+                    name = name.replaceAll("[^A-Za-z0-9._ -]", "_");
+                    if (name.trim().isEmpty()) name = "project-yt-video.mp4";
+                    String base = name;
+                    String stem = base.contains(".") ? base.substring(0, base.lastIndexOf('.')) : base;
+                    String ext = base.contains(".") ? base.substring(base.lastIndexOf('.')) : ".mp4";
+                    java.io.File dir = getExternalFilesDir(null);
+                    java.io.File publicDir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_DOWNLOADS), "");
+                    int n = 1;
+                    String candidate = name;
+                    while (new java.io.File(publicDir, candidate).exists() && n < 50) {
+                        candidate = stem + " (" + n + ")" + ext;
+                        n++;
                     }
-                    DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                    DownloadManager.Request req = new DownloadManager.Request(uri);
                     req.setMimeType(TextUtils.isEmpty(mimeType) ? "video/mp4" : mimeType);
-                    req.setTitle(name);
+                    req.setTitle(candidate);
                     req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                    req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+                    req.setAllowedOverMetered(true);
+                    req.setAllowedOverRoaming(false);
+                    req.setDestinationInExternalFilesDir(MainActivity.this,
+                            android.os.Environment.DIRECTORY_DOWNLOADS, candidate);
                     DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                     dm.enqueue(req);
-                    Toast.makeText(MainActivity.this, "Saving to Downloads: " + name, Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, "Saving: " + candidate, Toast.LENGTH_LONG).show();
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             }
         });
-        web.loadUrl(BASE + "api/health");
         setContentView(web);
         checkServer();
+    }
+
+    private boolean isLocal(Uri u) {
+        String host = u.getHost();
+        int port = u.getPort();
+        return ("127.0.0.1".equals(host) || "localhost".equals(host))
+                && (port == PORT || port == -1);
     }
 
     private int dp(int v) {
@@ -141,6 +184,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSetup(String message) {
+        if (destroyed) return;
         if (setupView == null) {
             LinearLayout root = new LinearLayout(this);
             root.setOrientation(LinearLayout.VERTICAL);
@@ -197,7 +241,7 @@ public class MainActivity extends Activity {
             root.addView(install, lp2);
 
             TextView help = new TextView(this);
-            help.setText("One-time phone setup:\n\n1. Install Termux from F-Droid.\n2. In Termux run:\n   pkg install -y git python ffmpeg yt-dlp\n   git clone https://github.com/trident-ai-dev/project-yt\n   cd project-yt && chmod +x launcher/yt && ./launcher/yt install\n\n3. Tap “Start Project YT in Termux” above. In Termux, allow external apps if asked.\n4. Add your LLM, NVIDIA ASR and media API keys in Settings.\n\nAfter the first setup, this app opens straight into the studio. The server runs on this phone at 127.0.0.1:8642.");
+            help.setText("One-time phone setup:\n\n1. Install Termux from F-Droid.\n2. In Termux run:\n   pkg install -y git python ffmpeg yt-dlp\n   git clone https://github.com/trident-ai-dev/project-yt\n   cd project-yt && chmod +x launcher/yt && ./launcher/yt install\n\n3. To let this app start Termux, add this line to ~/.termux/termux.properties:\n   allow-external-apps=true\n   then run: termux-reload-settings\n\n4. Tap “Start Project YT in Termux” above.\n5. Add your LLM, NVIDIA ASR and media API keys in Settings.\n\nAfter the first setup, this app opens straight into the studio. The server runs on this phone at 127.0.0.1:8642.");
             help.setTextColor(Color.parseColor("#9aa7bd"));
             help.setTextSize(13);
             help.setLineSpacing(0, 1.25f);
@@ -239,10 +283,15 @@ public class MainActivity extends Activity {
     }
 
     private void openUrl(String url) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(i);
+        } catch (Exception ignored) { }
     }
 
     private void checkServer() {
+        if (destroyed || !probing.compareAndSet(false, true)) return;
         if (status != null) status.setText("Checking http://127.0.0.1:8642 …");
         new Thread(() -> {
             boolean ok = false;
@@ -265,11 +314,16 @@ public class MainActivity extends Activity {
                 if (c != null) c.disconnect();
             }
             final boolean ready = ok;
+            probing.set(false);
+            if (destroyed || isFinishing()) return;
             runOnUiThread(() -> {
+                if (destroyed) return;
                 if (ready) {
                     setupView = null;
+                    web.setVisibility(View.VISIBLE);
                     web.loadUrl(BASE);
                 } else {
+                    web.loadUrl("about:blank");
                     showSetup("Server is not running. Start Project YT, then tap connect.");
                 }
             });
@@ -309,21 +363,36 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        if (web != null) {
+            web.onResume();
+            web.resumeTimers();
+        }
         if (setupView != null) checkServer();
     }
 
     @Override
     protected void onPause() {
-        if (web != null) web.onPause();
+        if (web != null) {
+            web.onPause();
+            web.pauseTimers();
+        }
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
+        if (fileCallback != null) {
+            fileCallback.onReceiveValue(null);
+            fileCallback = null;
+        }
         if (web != null) {
+            if (web.getParent() instanceof ViewGroup) {
+                ((ViewGroup) web.getParent()).removeView(web);
+            }
             web.loadUrl("about:blank");
             web.destroy();
+            web = null;
         }
         super.onDestroy();
     }

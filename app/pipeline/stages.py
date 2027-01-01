@@ -960,8 +960,12 @@ def stage_drafts_parallel(ctx: RunContext, proj: dict) -> None:
         return
 
     def _draft_one(chunk: dict) -> tuple[str, dict | None, str]:
+        import copy as _copy
         try:
-            return chunk["id"], render_chunk_draft(proj, chunk), ""
+            # Workers get their own chunk copy; the live project is never
+            # mutated from a worker thread.
+            local_chunk = _copy.deepcopy(chunk)
+            return chunk["id"], render_chunk_draft(proj, local_chunk), ""
         except Exception as e:                          # noqa: BLE001
             logger.warning("parallel draft for chunk %s failed: %s",
                            chunk["id"], e)

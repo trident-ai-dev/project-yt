@@ -52,6 +52,8 @@ Thumbs.db
 .idea/
 .vscode/
 !assets/smoke_test.mp3
+!assets/icons/*.png
+!android/res/mipmap-*/ic_launcher.png
 
 # Android build output and signing key
 android/build/

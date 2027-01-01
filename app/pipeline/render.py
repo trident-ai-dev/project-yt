@@ -345,8 +345,10 @@ def render_event_segment(event: dict, width: int, height: int, fps: float,
                     float(event.get("source_start") or 0.0) + i * each
                 )
                 event_part = f"{out_path}.part{i}.mp4"
-                _encode_once(sub, src, vf_spec, encoder, fps, event_part)
+                # Track the part before encoding so a failed/timed-out encode
+                # cannot leave an orphan .part file behind.
                 parts.append(event_part)
+                _encode_once(sub, src, vf_spec, encoder, fps, event_part)
             ffmpeg.concat_video(parts, out_path, copy=True)
         finally:
             for cleanup_part in parts:
@@ -613,9 +615,15 @@ def _chain_events(segments: list[str], events: list[dict], out_path: str,
     cached = f"{out_path}.{key[:12]}.chain.mp4"
     if os.path.exists(cached):
         try:
-            cdur = float(ffmpeg.probe(cached)["duration"] or 0.0)
-            if cdur > 0.0:
-                shutil.copyfile(cached, out_path)
+            cinfo = ffmpeg.probe(cached)
+            cdur = float(cinfo["duration"] or 0.0)
+            cv = cinfo.get("video") or {}
+            dims_ok = (not width or not cv.get("width") or int(cv["width"]) == int(width)) and (
+                not height or not cv.get("height") or int(cv["height"]) == int(height))
+            if cdur > 0.0 and dims_ok:
+                tmp_out = out_path + f".{os.getpid()}.tmp.mp4"
+                shutil.copyfile(cached, tmp_out)
+                os.replace(tmp_out, out_path)
                 logger.info("chain cache hit %s (%.1fs) - skipped xfade encode",
                             key[:8], cdur)
                 return round(cdur, 3)
@@ -655,7 +663,9 @@ def _chain_events(segments: list[str], events: list[dict], out_path: str,
             raise
     _prune_chain_cache(out_path)
     try:
-        shutil.copyfile(out_path, cached)
+        tmp_cache = cached + f".{os.getpid()}.tmp.mp4"
+        shutil.copyfile(out_path, tmp_cache)
+        os.replace(tmp_cache, cached)
     except OSError as e:
         logger.debug("could not store chain cache entry: %s", e)
     return round(acc, 3)
@@ -952,8 +962,12 @@ def _caption_filters(proj: dict, chunk: dict, font: str,
     unchanged on a build without libass.
     """
     if width > 0 and height > 0 and libass_available():
-        ass_path = os.path.join(text_dir or os.path.dirname(font) or ".",
-                                "captions.ass")
+        import tempfile as _tempfile
+        base_dir = text_dir or os.path.join(_tempfile.gettempdir(),
+                                            "project-yt-captions")
+        os.makedirs(base_dir, exist_ok=True)
+        ass_path = os.path.join(base_dir,
+                                f"captions-{chunk.get('id', 'chunk')}.ass")
         try:
             n = _caption_ass_file(proj, chunk, font, ass_path, width, height)
         except Exception as e:                                # noqa: BLE001
@@ -1048,7 +1062,11 @@ def render_chunk_draft(proj: dict, chunk: dict, out_path: str | None = None) -> 
     if parallel and not adaptive_parallel_segments(True):
         parallel = False
     rdir = render_dir(proj["id"])
-    events = chunk["timeline"]["events"]
+    # Copy each event + camera state: continuity editing must not mutate the
+    # project manifest in place (re-renders would advance the move again and
+    # miss the segment cache every time).
+    events = [dict(ev, _kb=dict(ev.get("_kb") or {}))
+              for ev in chunk["timeline"]["events"]]
 
     # film grammar: a cut never repeats the previous camera move
     if continuity and ken_burns:
@@ -1308,6 +1326,14 @@ def merge_chunks(proj: dict, out_path: str) -> dict:
         raise RuntimeError("no chunk drafts to merge")
     rdir = os.path.dirname(out_path)
     video_only = os.path.join(rdir, "merged-video.mp4")
+    try:
+        inp = proj.get("inputs") or {}
+        merge_w = int(inp.get("width") or 0)
+        merge_h = int(inp.get("height") or 0)
+        merge_fps = float(inp.get("fps") or 30)
+    except (TypeError, ValueError):
+        merge_w = merge_h = 0
+        merge_fps = 30.0
 
     # ---- P2-2 fast path: pure stream copy -----------------------------------
     # Every draft already carries its own equal-power boundary fades (see
@@ -1333,7 +1359,8 @@ def merge_chunks(proj: dict, out_path: str) -> dict:
                 "-i", out_path, "-filter_complex",
                 f"[0:v]tpad=stop_mode=clone:stop_duration={deficit:.3f}[v]",
                 "-map", "[v]", "-map", "0:a",
-                "-c:v", *ffmpeg.video_encode_args(crf="19"),
+                "-c:v", *ffmpeg.video_encode_args(merge_w, merge_h,
+                                                     merge_fps, crf="19"),
                 "-c:a", "copy",
                 "-t", f"{a_dur:.3f}", padded], timeout=1800)
             os.replace(padded, out_path)
@@ -1346,7 +1373,8 @@ def merge_chunks(proj: dict, out_path: str) -> dict:
         return {"path": out_path, "duration": info["duration"],
                 "video_duration": round(v_dur, 3),
                 "audio_duration": round(a_dur, 3),
-                "audio_bridged": True, "bridge_mode": "draft_fade"}
+                "audio_bridged": True, "bridge_mode": "draft_fade",
+                "files": drafts}
 
     if len(drafts) == 1 or bridge <= 0.05:
         ffmpeg.concat_video(drafts, out_path, copy=True)
@@ -1366,7 +1394,8 @@ def merge_chunks(proj: dict, out_path: str) -> dict:
                 "-filter_complex",
                 f"[0:v]tpad=stop_mode=clone:stop_duration={deficit:.3f}[v]",
                 "-map", "[v]", "-map", "0:a",
-                "-c:v", *ffmpeg.video_encode_args(crf="19"),
+                "-c:v", *ffmpeg.video_encode_args(merge_w, merge_h,
+                                                     merge_fps, crf="19"),
                 "-c:a", "copy", padded], timeout=1800)
             os.replace(padded, out_path)
             v_dur = _stream_duration(out_path, "video")
@@ -1378,7 +1407,7 @@ def merge_chunks(proj: dict, out_path: str) -> dict:
         return {"path": out_path, "duration": info["duration"],
                 "video_duration": round(v_dur, 3),
                 "audio_duration": round(a_dur, 3),
-                "audio_bridged": False}
+                "audio_bridged": False, "files": drafts}
 
     # video: concat (copy) — uniform codec by construction
     ffmpeg.concat_video(drafts, video_only, copy=True)
@@ -1435,7 +1464,9 @@ def merge_chunks(proj: dict, out_path: str) -> dict:
         os.unlink(audio_only)
     except OSError:
         pass
-    return {"path": out_path, "duration": info["duration"], "audio_bridged": True}
+    return {"path": out_path, "duration": info["duration"],
+            "video_duration": round(v_dur, 3), "audio_duration": round(a_dur, 3),
+            "audio_bridged": True, "files": drafts}
 
 
 def _stream_duration(path: str, kind: str = "video") -> float:
@@ -1558,7 +1589,7 @@ def final_render(merged_path: str, out_path: str, width: int, height: int,
     """Create the final delivery file in one authoritative packaging pass."""
     chapter_meta = _chapter_metadata_file(chapters, out_path)
     chapter_inputs = (
-        ["-i", chapter_meta, "-map_chapters", "1"]
+        ["-f", "ffmetadata", "-i", chapter_meta, "-map_chapters", "1"]
         if chapter_meta else []
     )
     try:

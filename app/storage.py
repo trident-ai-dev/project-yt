@@ -18,12 +18,37 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import logs
+from . import logs, paths
 from .paths import work_dir
 
 logger = logs.get_logger("storage")
 
 _LOCK = threading.RLock()
+
+
+def _allowed_work_dirs(project_id: str) -> set[Path]:
+    """Accept both legacy HOME/work/<id> and v2 projects/<id>/work layouts."""
+    dirs = {work_dir(project_id).resolve()}
+    try:
+        dirs.add((paths.project_dir(project_id) / "work").resolve())
+    except OSError:
+        pass
+    return dirs
+
+
+def _inside_project_work(path: Path, project_id: str) -> bool:
+    resolved = path.resolve()
+    return any(resolved.is_relative_to(d) for d in _allowed_work_dirs(project_id))
+
+
+def _cleanup_record(proj: dict) -> dict:
+    cleanup = proj.get("cleanup")
+    if not isinstance(cleanup, dict):
+        cleanup = {"temp_deleted": 0, "temp_bytes_freed": 0}
+        proj["cleanup"] = cleanup
+    cleanup.setdefault("temp_deleted", 0)
+    cleanup.setdefault("temp_bytes_freed", 0)
+    return cleanup
 
 
 def dir_size(path: Path) -> int:
@@ -149,13 +174,12 @@ def release_project_media(proj: dict) -> tuple[int, int]:
     paths_to_release: set[str] = set()
     for chunk in proj.get("chunks", []):
         paths_to_release.update(_chunk_asset_paths(chunk))
-    wd = work_dir(proj["id"]).resolve()
     files = size = 0
     with _LOCK:
         for raw in paths_to_release:
             try:
                 path = Path(raw).resolve()
-                if not path.is_relative_to(wd):
+                if not _inside_project_work(path, proj["id"]):
                     continue
                 f, s = delete_path(path)
                 files += f
@@ -191,13 +215,12 @@ def release_chunk_media(proj: dict, chunk_id: str) -> tuple[int, int]:
         if c is chunk:
             continue
         other.update(_chunk_asset_paths(c))
-    wd = work_dir(proj["id"]).resolve()
     files = size = 0
     with _LOCK:
         for raw in own - other:
             try:
                 path = Path(raw).resolve()
-                if not path.is_relative_to(wd):
+                if not _inside_project_work(path, proj["id"]):
                     continue
                 f, s = delete_path(path)
                 files += f
@@ -250,12 +273,12 @@ def delete_rejected_asset(proj: dict, asset_path: str, reason: str,
         if not path.exists():
             return
         try:
-            # only delete inside the project work tree
-            wd = work_dir(proj["id"]).resolve()
-            if path.resolve().is_relative_to(wd):
+            # only delete inside the project work tree (legacy or v2 layout)
+            if _inside_project_work(path, proj["id"]):
                 files, size = delete_path(path)
-                proj["cleanup"]["temp_deleted"] += files
-                proj["cleanup"]["temp_bytes_freed"] += size
+                cleanup = _cleanup_record(proj)
+                cleanup["temp_deleted"] += files
+                cleanup["temp_bytes_freed"] += size
                 if cache_url and not _project_uses_cache_url(proj, cache_url):
                     from .media.download import release_media_cache_url, reap_unreferenced_media_cache
                     release_media_cache_url(proj.get("id"), cache_url)
@@ -269,18 +292,21 @@ def clean_project_temp(proj: dict, keep_manifest: bool = True) -> tuple[int, int
 
     Keeps manifests/state. Called after delivery, cancel or failure.
     """
-    wd = work_dir(proj["id"])
     files, size = 0, 0
     failed: list[str] = []
-    for sub in ("downloads", "render"):
-        target = wd / sub
-        f, s = delete_path(target)
-        files += f
-        size += s
-        if target.exists():
-            failed.append(str(target))
-    proj["cleanup"]["temp_deleted"] += files
-    proj["cleanup"]["temp_bytes_freed"] += size
+    for wd in _allowed_work_dirs(proj["id"]):
+        for sub in ("downloads", "render"):
+            target = wd / sub
+            if not target.exists():
+                continue
+            f, s = delete_path(target)
+            files += f
+            size += s
+            if target.exists():
+                failed.append(str(target))
+    cleanup = _cleanup_record(proj)
+    cleanup["temp_deleted"] += files
+    cleanup["temp_bytes_freed"] += size
     # Downloads/render files are the authoritative active references for the
     # media cache. Once they are gone, an unleased cache entry is disposable.
     try:
@@ -295,14 +321,14 @@ def clean_project_temp(proj: dict, keep_manifest: bool = True) -> tuple[int, int
             logger.info("storage: post-cleanup media-cache GC removed %d files (%s bytes)", cn, cb)
     except Exception as exc:  # noqa: BLE001 - cache must never block cleanup
         logger.debug("storage: post-cleanup media-cache GC skipped: %s", exc)
-    proj["cleanup"]["done"] = not failed
-    proj["cleanup"]["ts"] = time.time()
+    cleanup["done"] = not failed
+    cleanup["ts"] = time.time()
     if failed:
-        proj["cleanup"]["errors"] = failed
+        cleanup["errors"] = failed
         logger.warning("storage: temporary cleanup incomplete for %s: %s",
                        proj["id"], ", ".join(failed))
     else:
-        proj["cleanup"].pop("errors", None)
+        cleanup.pop("errors", None)
     return files, size
 
 
@@ -408,10 +434,12 @@ def maintain_cache() -> tuple[int, int]:
                                     policy["ttl_s"], now)
             removed += n
             freed += b
-    # Root-level JSON caches are managed by their own loaders/TTLs.  Remove
-    # only torn/very-old files here; never delete warm current metadata.
+    # Root-level JSON caches are managed by their own loaders/TTLs. Remove
+    # old disposable metadata, but keep durable learning and provider-health
+    # state: deleting those resets learned provider order and retries bad keys.
+    durable = {"visual_retrieval_learning.json", "media_api_health.json"}
     for p in _cache_entries(root):
-        if p.parent != root:
+        if p.parent != root or p.name in durable:
             continue
         try:
             st = p.stat()

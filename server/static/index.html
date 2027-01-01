@@ -810,7 +810,13 @@ function initDash(){
   $('#saveMediaKeys').addEventListener('click', saveMediaKeys);
   $('#generateBtn').addEventListener('click', generate);
 }
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 function setFile(f){
+  if(f.size > MAX_UPLOAD_BYTES){
+    toast('File is larger than the 500 MB upload limit','err');
+    selectedFile=null; $('#fileInput').value=''; $('#fileBar').style.display='none'; updateGen();
+    return;
+  }
   selectedFile = f;
   $('#fileName').textContent = f.name;
   $('#fileMeta').textContent = fmtBytes(f.size);
@@ -973,23 +979,25 @@ async function refreshProjects(){
   renderProjects();
 }
 function projectCard(p){
-  const prog = p.progress || {};
-  const pct = prog.percent || 0;
-  const badge = `<span class="badge ${p.status}">${p.status.toUpperCase()}</span>`;
-  return `<div class="pcard" onclick="location.hash='#/project/${p.id}'">
-    <div class="top"><h3>${esc(p.inputs.audio_name||p.id)}</h3>${badge}</div>
+  const prog = p.progress || {}, inp = p.inputs || {};
+  const pct = Math.max(0, Math.min(100, Number(prog.percent)||0));
+  const status = esc(String(p.status||'created'));
+  const pid = esc(String(p.id||''));
+  const badge = `<span class="badge ${status}">${status.toUpperCase()}</span>`;
+  return `<div class="pcard" onclick="location.hash='#/project/${pid}'">
+    <div class="top"><h3>${esc(inp.audio_name||p.id)}</h3>${badge}</div>
     <div class="meta">
-      <span>🎨 <b>${esc(p.inputs.style||'—')}</b></span>
-      <span>▭ <b>${esc(p.inputs.aspect||'—')}</b></span>
-      <span>⏱ <b>${p.inputs.duration? fmtTime(p.inputs.duration):'—'}</b></span>
-      <span>🕒 ${new Date(p.created_at*1000).toLocaleDateString()}</span>
+      <span>🎨 <b>${esc(inp.style||'—')}</b></span>
+      <span>▭ <b>${esc(inp.aspect||'—')}</b></span>
+      <span>⏱ <b>${inp.duration? fmtTime(inp.duration):'—'}</b></span>
+      <span>🕒 ${new Date((p.created_at||0)*1000).toLocaleDateString()}</span>
     </div>
     <div class="pbar"><i style="width:${pct}%"></i></div>
     <div class="pactions">
-      ${p.status==='failed'?`<button class="btn sm" onclick="event.stopPropagation();resumeProject('${p.id}')">↻ Resume</button>`:''}
-      ${p.status==='paused'?`<button class="btn sm" onclick="event.stopPropagation();resumeProject('${p.id}')">▶ Resume</button>`:''}
-      ${p.has_result?`<a class="btn sm primary" href="/api/projects/${p.id}/video" onclick="event.stopPropagation()">▶ Watch</a>`:''}
-      <button class="btn sm danger" onclick="event.stopPropagation();deleteProject('${p.id}')">Delete</button>
+      ${p.status==='failed'?`<button class="btn sm" onclick="event.stopPropagation();resumeProject('${pid}')">↻ Resume</button>`:''}
+      ${p.status==='paused'?`<button class="btn sm" onclick="event.stopPropagation();resumeProject('${pid}')">▶ Resume</button>`:''}
+      ${p.has_result?`<a class="btn sm primary" href="/api/projects/${pid}/video" onclick="event.stopPropagation()">▶ Watch</a>`:''}
+      <button class="btn sm danger" onclick="event.stopPropagation();deleteProject('${pid}')">Delete</button>
     </div>
   </div>`;
 }
@@ -1152,12 +1160,12 @@ function renderDownloadReview(p){
   const missingMusic=Number((coverage.music||{}).missing||0);
   const missingSfx=Number((coverage.sfx||{}).missing||0);
   const proceed=$('#downloadReviewProceed'), retry=$('#downloadReviewRetry');
-  proceed.disabled=false;
-  retry.disabled=(missingStock+missingMusic+missingSfx)===0;
-  $('#downloadReviewNotice').className='review-note';
   const missingTotal=missingStock+missingMusic+missingSfx;
+  proceed.disabled=missingTotal>0;
+  retry.disabled=missingTotal===0;
+  $('#downloadReviewNotice').className=missingTotal?'review-note warn':'review-note';
   $('#downloadReviewNotice').textContent=missingTotal
-    ? 'The preview lists every planned visual scene. Proceed continues with the verified videos, still images, music and SFX, and omits '+missingTotal+' unresolved item(s). Retry searches only missing scene/cue slots; it does not restart completed stages.'
+    ? 'Retry missing assets first. Proceed unlocks after all planned videos, still images, music and SFX are downloaded and verified; '+missingTotal+' item(s) are still unresolved. Retry does not restart completed stages.'
     : 'All planned assets are available. The visual list shows one selected video or still image for each planned scene; raw rejected API candidates are available in the activity/logs.';
 }
 let downloadReviewBusy=false;
@@ -1179,7 +1187,8 @@ async function submitDownloadReview(decision){
     if(notice){ notice.className='review-note warn'; notice.textContent='Could not '+(decision==='proceed'?'proceed to timeline':'retry assets')+': '+e.message; }
   }finally{
     downloadReviewBusy=false;
-    if($('#downloadReviewCard') && $('#downloadReviewCard').style.display!=='none') $('#downloadReviewProceed').disabled=false;
+    const card=$('#downloadReviewCard');
+    if(card && card.style.display!=='none') $('#downloadReviewRetry').disabled=false;
   }
 }
 
@@ -1396,7 +1405,7 @@ function renderStages(p){
     const status = st.status||'pending';
     const preparingTimeline = sid==='media_api' && status==='running' && downloadApproved;
     const g = preparingTimeline ? 'Timeline preparation' : stageGroup(sid);
-    if(g!==lastGroup){ lastGroup=g; html += '<div class="grouphead">'+g+'</div>'; }
+    if(g!==lastGroup){ lastGroup=g; html += '<div class="grouphead">'+esc(g)+'</div>'; }
     const ic = {done:'✓',running:'◌',failed:'✕',repairing:'↻',pending:'·',skipped:'–',awaiting_review:'◉'}[status]||'·';
     let det = '';
     if(['running','done','failed'].includes(status) && st.detail && typeof st.detail==='string') det = esc(st.detail);
@@ -1408,8 +1417,8 @@ function renderStages(p){
       (!preparingTimeline && sid==='media_api'?downloadPartsMarkup(p):'');
     const name = preparingTimeline ? 'Prepare timeline from approved assets' :
       (sid==='media_api'?'Media API acquisition & quality selection':stageLabel(sid));
-    html += '<div class="stage '+status+'"><div class="ic">'+ic+'</div>'+
-      '<div style="flex:1;min-width:0"><div class="nm">'+name+'</div>'+stageExtra+'</div>'+
+    html += '<div class="stage '+esc(status)+'"><div class="ic">'+ic+'</div>'+
+      '<div style="flex:1;min-width:0"><div class="nm">'+esc(name)+'</div>'+stageExtra+'</div>'+
       '<div class="tm">'+dur+'</div></div>';
   });
   $('#pdStages').innerHTML = html;
@@ -1421,11 +1430,26 @@ function renderStages(p){
 function ensureSSE(){
   if(sse && sse.readyState<=1) return;
   const pid = curProject;
-  sse = new EventSource('/api/events/stream' + (pid? `?project=${pid}`:''));
-  sse.onmessage = ev => {
+  const es = new EventSource('/api/events/stream' + (pid? `?project=${pid}`:''));
+  sse = es;
+  es.onopen = () => {
+    if(sseRetry){ clearTimeout(sseRetry); sseRetry=null; }
+  };
+  es.onmessage = ev => {
     try{ onEvent(JSON.parse(ev.data)); }catch(e){}
   };
-  sse.onerror = () => { /* auto-reconnect handled by EventSource */ };
+  es.onerror = () => {
+    if(sse===es){ try{ es.close(); }catch(e){} sse=null; }
+    if(sseRetry) return;
+    sseRetry = setTimeout(async () => {
+      sseRetry = null;
+      if(!curProject || !location.hash.startsWith('#/project/')) return;
+      ensureSSE();
+      await refreshCurrent();
+      await loadActivity();
+      await loadLogs();
+    }, 1500);
+  };
 }
 function onEvent(ev){
   if(ev.type==='project_status'){ refreshProjects(); if(curProject && ev.project_id===curProject) refreshCurrent(); }
@@ -1451,7 +1475,10 @@ function refreshCurrent(){
       $('#pdStatus').textContent = p.status + (p.status_detail? ` — ${p.status_detail}`:'');
       const dot=$('#pdDot'); dot.className='dot '+({done:'ok',running:'ok',failed:'err',cancelled:'',paused:'warn',awaiting_review:'warn'}[p.status]||'');
       if(p.has_result) loadResult();
-    }catch(e){}
+    }catch(e){
+      $('#pdStatus').textContent = 'Connection to local server lost — retrying…';
+      $('#pdDot').className='dot err';
+    }
   }, 400);
 }
 async function loadActivity(){
@@ -1558,7 +1585,7 @@ async function loadResult(){
       <div class="stat"><div class="v">${esc(res.checks?.fps||'—')} fps</div><div class="k">frame rate</div></div>
       <div class="stat"><div class="v">${esc(res.checks?.container||'—')}</div><div class="k">container</div></div>
       <div class="stat"><div class="v">${res.checks?.decode_ok?'✓':'✕'}</div><div class="k">decode test</div></div>`;
-  }catch(e){}
+  }catch(e){ $('#pdResultGrid').innerHTML = '<div class="empty">Result unavailable. Refresh or retry when the server is ready.</div>'; }
 }
 /* project tabs */
 $$('#pdTabs button').forEach(b=>b.addEventListener('click', ()=>{
