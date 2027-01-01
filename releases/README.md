@@ -2,13 +2,22 @@
 
 The APK is the Android studio shell. The server, FFmpeg and video engine run in
 Termux on the same phone. See [android/README.md](../android/README.md) for the
-build steps.
+build steps. This folder also holds the Project YT promo video and its poster.
 
 ## Latest release
 
 **1.2.0** — [ProjectYT-1.2.0.apk](ProjectYT-1.2.0.apk)  
 GitHub release: <https://github.com/trident-ai-dev/project-yt/releases/tag/v1.2.0>  
 Notes: [CHANGELOG.md](../CHANGELOG.md)
+
+## Promo video
+
+[![Project YT promo video poster](ProjectYT-Promo-poster.jpg)](ProjectYT-Promo-1080p.mp4)
+
+- [ProjectYT-Promo-1080p.mp4](ProjectYT-Promo-1080p.mp4) — 40 seconds, 1920×1080, 30 fps, H.264 + AAC, 25,628,427 bytes. SHA-256 `bb79097c595e699917dd4d4091cab4334b0e9acc9f7b514ba04f60178d76aaf6`
+- [ProjectYT-Promo-poster.jpg](ProjectYT-Promo-poster.jpg) — 1920×1080 poster, 133,052 bytes. SHA-256 `37553ca44c2799f72b5087b616afeae780fe0581e57ca487fddf66eadb20e6da`
+
+Both files are attached to the [v1.2.0 GitHub release](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.2.0). Source and QA: [promo/](../promo/) and [promo/QA.md](../promo/QA.md).
 
 ## All APK files
 

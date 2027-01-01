@@ -1,0 +1,572 @@
+[
+ {
+  "t": 0.1,
+  "d": 0.228375,
+  "w": "Meet",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 0.340375,
+  "d": 0.444708,
+  "w": "Project",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 0.797125,
+  "d": 0.504791,
+  "w": "YT",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 1.648541,
+  "d": 0.192291,
+  "w": "The",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 1.888958,
+  "d": 0.288458,
+  "w": "AI",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 2.189416,
+  "d": 0.336541,
+  "w": "video",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 2.538,
+  "d": 0.432708,
+  "w": "studio",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 2.982708,
+  "d": 0.204333,
+  "w": "that",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 3.199041,
+  "d": 0.204333,
+  "w": "lives",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 3.415375,
+  "d": 0.096166,
+  "w": "in",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 3.523541,
+  "d": 0.120208,
+  "w": "your",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 3.65575,
+  "d": 0.408666,
+  "w": "pocket",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 4.413,
+  "d": 0.384625,
+  "w": "Upload",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 4.809625,
+  "d": 0.084125,
+  "w": "your",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 4.90575,
+  "d": 0.504791,
+  "w": "narration",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 5.759125,
+  "d": 0.492791,
+  "w": "Project",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 6.263958,
+  "d": 0.492791,
+  "w": "YT",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 6.76875,
+  "d": 0.721166,
+  "w": "transcribes",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 7.501916,
+  "d": 0.228375,
+  "w": "every",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 7.742291,
+  "d": 0.372583,
+  "w": "word",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 8.295208,
+  "d": 0.3005,
+  "w": "builds",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 8.607708,
+  "d": 0.264416,
+  "w": "one",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 8.884125,
+  "d": 0.288458,
+  "w": "clear",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 9.184625,
+  "d": 0.444708,
+  "w": "plan",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 9.713458,
+  "d": 0.096166,
+  "w": "and",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 9.821625,
+  "d": 0.384625,
+  "w": "finds",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 10.21825,
+  "d": 0.228375,
+  "w": "real",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 10.458666,
+  "d": 0.420666,
+  "w": "footage",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 10.963458,
+  "d": 0.252416,
+  "w": "sound",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 11.227875,
+  "d": 0.46875,
+  "w": "effects",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 11.75675,
+  "d": 0.132208,
+  "w": "and",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 11.900958,
+  "d": 0.396625,
+  "w": "music",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 12.309625,
+  "d": 0.132208,
+  "w": "from",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 12.453833,
+  "d": 0.072125,
+  "w": "the",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 12.538,
+  "d": 0.396625,
+  "w": "sources",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 12.946625,
+  "d": 0.108166,
+  "w": "you",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 13.066833,
+  "d": 0.444708,
+  "w": "choose",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 13.860083,
+  "d": 0.204333,
+  "w": "Then",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 14.076458,
+  "d": 0.108166,
+  "w": "it",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 14.196625,
+  "d": 0.3005,
+  "w": "edits",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 14.509125,
+  "d": 0.108166,
+  "w": "on",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 14.629333,
+  "d": 0.048083,
+  "w": "a",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 14.689416,
+  "d": 0.45675,
+  "w": "precise",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 15.158166,
+  "d": 0.552875,
+  "w": "timeline",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 15.81925,
+  "d": 0.132208,
+  "w": "with",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 15.963458,
+  "d": 0.564916,
+  "w": "captions",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 16.576458,
+  "d": 0.384625,
+  "w": "camera",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 16.973083,
+  "d": 0.432708,
+  "w": "motion",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 17.525958,
+  "d": 0.444708,
+  "w": "color",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 18.03075,
+  "d": 0.096166,
+  "w": "and",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 18.138958,
+  "d": 0.3005,
+  "w": "clean",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 18.451458,
+  "d": 0.396625,
+  "w": "audio",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 19.196625,
+  "d": 0.348541,
+  "w": "Review",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 19.557208,
+  "d": 0.264416,
+  "w": "every",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 19.833666,
+  "d": 0.372583,
+  "w": "asset",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 20.21825,
+  "d": 0.348541,
+  "w": "before",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 20.578833,
+  "d": 0.348541,
+  "w": "render",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 21.275958,
+  "d": 0.384625,
+  "w": "Track",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 21.672583,
+  "d": 0.192291,
+  "w": "every",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 21.876916,
+  "d": 0.336541,
+  "w": "stage",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 22.2255,
+  "d": 0.3005,
+  "w": "live",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 22.8745,
+  "d": 0.192291,
+  "w": "And",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 23.078833,
+  "d": 0.360583,
+  "w": "export",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 23.451458,
+  "d": 0.048083,
+  "w": "a",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 23.511541,
+  "d": 0.3125,
+  "w": "finished",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 23.836041,
+  "d": 0.348541,
+  "w": "video",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 24.232708,
+  "d": 0.16825,
+  "w": "right",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 24.413,
+  "d": 0.14425,
+  "w": "from",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 24.56925,
+  "d": 0.204333,
+  "w": "your",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 24.785583,
+  "d": 0.420666,
+  "w": "Android",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 25.21825,
+  "d": 0.360583,
+  "w": "phone",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 25.927416,
+  "d": 0.252416,
+  "w": "Built",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 26.191833,
+  "d": 0.120208,
+  "w": "for",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 26.324041,
+  "d": 0.540875,
+  "w": "Termux",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 27.213458,
+  "d": 0.3245,
+  "w": "Open",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 27.55,
+  "d": 0.336541,
+  "w": "source",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 27.898541,
+  "d": 0.252416,
+  "w": "under",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 28.163,
+  "d": 0.576916,
+  "w": "MIT",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 29.088458,
+  "d": 0.516833,
+  "w": "Fast",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 29.665375,
+  "d": 0.408666,
+  "w": "clear",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 30.20625,
+  "d": 0.120208,
+  "w": "and",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 30.338458,
+  "d": 0.180291,
+  "w": "under",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 30.53075,
+  "d": 0.120208,
+  "w": "your",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 30.663,
+  "d": 0.492791,
+  "w": "control",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 31.504333,
+  "d": 0.492791,
+  "w": "Project",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 32.009125,
+  "d": 0.504791,
+  "w": "YT",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 32.8625,
+  "d": 0.288458,
+  "w": "Turn",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 33.163,
+  "d": 0.552875,
+  "w": "narration",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 33.727875,
+  "d": 0.240375,
+  "w": "into",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 33.980291,
+  "d": 0.420666,
+  "w": "video",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 34.7495,
+  "d": 0.384625,
+  "w": "Start",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 35.146166,
+  "d": 0.276458,
+  "w": "free",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 35.434625,
+  "d": 0.14425,
+  "w": "on",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 35.590875,
+  "d": 0.3125,
+  "w": "GitHub",
+  "type": "WordBoundary"
+ },
+ {
+  "t": 35.915375,
+  "d": 0.3125,
+  "w": "today",
+  "type": "WordBoundary"
+ }
+]

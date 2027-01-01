@@ -1,0 +1,289 @@
+{
+  "file": "/workspace/chats/528b83eeb89ca5e50cda714c/yt/releases/ProjectYT-Promo-1080p.mp4",
+  "bytes": 25628427,
+  "video": {
+    "codec_name": "h264",
+    "profile": "High",
+    "width": 1920,
+    "height": 1080,
+    "pix_fmt": "yuv420p",
+    "r_frame_rate": "30/1",
+    "avg_frame_rate": "30/1",
+    "nb_frames": "1200",
+    "duration": "40.000000",
+    "bit_rate": "4920224"
+  },
+  "audio": {
+    "codec_name": "aac",
+    "profile": "LC",
+    "sample_rate": "48000",
+    "channels": 2,
+    "channel_layout": "stereo",
+    "duration": "40.000000",
+    "bit_rate": "196820"
+  },
+  "format": {
+    "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+    "duration": "40.000000",
+    "size": "25628427",
+    "bit_rate": "5125685"
+  },
+  "frames_scanned": 1200,
+  "luma_mean_min": 0.9777777777777777,
+  "luma_mean_max": 49.294583333333335,
+  "luma_mean_overall": 30.168286168981478,
+  "near_black_frames": {
+    "count": 9,
+    "first": [
+      0,
+      1,
+      2,
+      3,
+      1195,
+      1196,
+      1197,
+      1198,
+      1199
+    ],
+    "last": [
+      0,
+      1,
+      2,
+      3,
+      1195,
+      1196,
+      1197,
+      1198,
+      1199
+    ]
+  },
+  "freeze_runs_ge_0.3s": [
+    [
+      22,
+      42,
+      21
+    ],
+    [
+      60,
+      76,
+      17
+    ],
+    [
+      81,
+      102,
+      22
+    ],
+    [
+      103,
+      119,
+      17
+    ],
+    [
+      213,
+      223,
+      11
+    ],
+    [
+      224,
+      239,
+      16
+    ],
+    [
+      270,
+      282,
+      13
+    ],
+    [
+      611,
+      627,
+      17
+    ],
+    [
+      703,
+      716,
+      14
+    ],
+    [
+      746,
+      767,
+      22
+    ],
+    [
+      795,
+      806,
+      12
+    ],
+    [
+      830,
+      862,
+      33
+    ],
+    [
+      912,
+      934,
+      23
+    ],
+    [
+      967,
+      977,
+      11
+    ],
+    [
+      1005,
+      1014,
+      10
+    ],
+    [
+      1029,
+      1040,
+      12
+    ],
+    [
+      1067,
+      1077,
+      11
+    ],
+    [
+      1090,
+      1101,
+      12
+    ],
+    [
+      1137,
+      1148,
+      12
+    ],
+    [
+      1161,
+      1173,
+      13
+    ]
+  ],
+  "exact_duplicate_frame_count": 0,
+  "largest_changes": [
+    {
+      "frame": 0,
+      "t": 0.0,
+      "diff": 99.0
+    },
+    {
+      "frame": 944,
+      "t": 31.47,
+      "diff": 19.73
+    },
+    {
+      "frame": 415,
+      "t": 13.83,
+      "diff": 16.34
+    },
+    {
+      "frame": 686,
+      "t": 22.87,
+      "diff": 15.56
+    },
+    {
+      "frame": 638,
+      "t": 21.27,
+      "diff": 15.19
+    },
+    {
+      "frame": 575,
+      "t": 19.17,
+      "diff": 14.86
+    },
+    {
+      "frame": 777,
+      "t": 25.9,
+      "diff": 14.82
+    },
+    {
+      "frame": 872,
+      "t": 29.07,
+      "diff": 13.23
+    },
+    {
+      "frame": 292,
+      "t": 9.73,
+      "diff": 12.23
+    },
+    {
+      "frame": 133,
+      "t": 4.43,
+      "diff": 9.86
+    },
+    {
+      "frame": 815,
+      "t": 27.17,
+      "diff": 7.2
+    },
+    {
+      "frame": 814,
+      "t": 27.13,
+      "diff": 6.68
+    }
+  ],
+  "scene_luma": [
+    {
+      "scene": "intro",
+      "mean": 28.0,
+      "min": 1.0,
+      "max": 35.9
+    },
+    {
+      "scene": "capture",
+      "mean": 27.5,
+      "min": 24.2,
+      "max": 39.7
+    },
+    {
+      "scene": "search",
+      "mean": 31.3,
+      "min": 25.6,
+      "max": 41.5
+    },
+    {
+      "scene": "edit",
+      "mean": 29.2,
+      "min": 24.2,
+      "max": 45.9
+    },
+    {
+      "scene": "review",
+      "mean": 27.2,
+      "min": 22.5,
+      "max": 42.6
+    },
+    {
+      "scene": "track",
+      "mean": 28.8,
+      "min": 25.1,
+      "max": 43.3
+    },
+    {
+      "scene": "export",
+      "mean": 29.0,
+      "min": 23.8,
+      "max": 43.3
+    },
+    {
+      "scene": "open",
+      "mean": 27.0,
+      "min": 22.3,
+      "max": 39.3
+    },
+    {
+      "scene": "kinetic",
+      "mean": 33.4,
+      "min": 25.4,
+      "max": 45.6
+    },
+    {
+      "scene": "outro",
+      "mean": 34.6,
+      "min": 1.0,
+      "max": 49.3
+    }
+  ],
+  "loudness_summary": "Summary:\n\n  Integrated loudness:\n    I:         -15.3 LUFS\n    Threshold: -25.5 LUFS\n\n  Loudness range:\n    LRA:         1.6 LU\n    Threshold: -35.3 LUFS\n    LRA low:   -16.0 LUFS\n    LRA high:  -14.4 LUFS\n\n  True peak:\n    Peak:       -2.3 dBFS\n[out#0/null @ 0x6892b00] video:0KiB audio:7500KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\nsize=N/A time=00:00:40.00 bitrate=N/A speed=92.6x",
+  "silence_events": []
+}

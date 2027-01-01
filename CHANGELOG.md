@@ -30,6 +30,11 @@ Android app release.
 
 `ProjectYT-1.2.0.apk` — SHA-256 `dfd40b397dbc0a9d4fc58fb65ac167967ec73dc7483e7599110954fd086d502e`
 
+### Promo video
+
+- `ProjectYT-Promo-1080p.mp4` — 40 s, 1920×1080, 30 fps, H.264 + AAC. Code-rendered motion graphics, captions, original music and sound effects, with edge-tts narration.
+- Source, fonts, build scripts and QA report are in [`promo/`](promo/).
+
 ## 1.1.1 — 2027-01-01
 
 Repository and pipeline hardening release.

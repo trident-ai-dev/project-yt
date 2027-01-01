@@ -58,3 +58,9 @@ Thumbs.db
 # Android build output and signing key
 android/build/
 android/*.jks
+
+# Promo deliverables and QA evidence
+!releases/ProjectYT-Promo-1080p.mp4
+!releases/ProjectYT-Promo-poster.jpg
+!promo/qa/contact-sheet.jpg
+promo/qa/*.txt

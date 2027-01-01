@@ -11,6 +11,12 @@
 
 Project YT runs its server and video rendering on the phone. It is not an offline AI model: generation requires the cloud/API services you configure.
 
+## Promo video
+
+[![Project YT promo video poster](releases/ProjectYT-Promo-poster.jpg)](releases/ProjectYT-Promo-1080p.mp4)
+
+Watch the 40-second promo: [ProjectYT-Promo-1080p.mp4](releases/ProjectYT-Promo-1080p.mp4) (25.6 MB, 1080p, 30 fps). It shows narration upload, transcription, planning, media search, timeline editing, the review gate, live stages, Android export, Termux and the MIT license. Visuals, music and sound effects are rendered from code in [promo/](promo/). Narration uses an edge-tts neural voice. QA details: [promo/QA.md](promo/QA.md).
+
 ## Features
 
 - Upload narration audio and choose a visual style and output aspect ratio (16:9, 9:16, or 1:1).
@@ -117,7 +123,8 @@ Final videos are copied to `~/storage/downloads/` on Termux after storage access
 - `server/`: server compatibility entry point and bundled browser UI.
 - `android/`: Android WebView shell source, manifest, resources and APK build steps.
 - `assets/`: bundled caption font, PWA icons, service worker and smoke-test audio.
-- `releases/`: signed APK files, checksums and release index.
+- `promo/`: source, fonts, narration timings, build scripts, QA report and contact sheet for the promo video.
+- `releases/`: signed APK files, promo video, poster, checksums and release index.
 - `bootstrap/`: first-run dependency setup and environment doctor.
 - `launcher/`: `yt` and `ytkeys` Termux commands.
 - `scripts/`: demo, narration, hardware-audit and fast-test helpers.
@@ -144,6 +151,8 @@ Architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). All docs: [doc
 | 1.2.0 (latest) | [ProjectYT-1.2.0.apk](releases/ProjectYT-1.2.0.apk) | 41,874 bytes | [v1.2.0](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.2.0) |
 | 1.1.1 | [ProjectYT-1.1.1.apk](releases/ProjectYT-1.1.1.apk) | 33,682 bytes | [v1.1.1](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.1.1) |
 | 1.1.0 | [ProjectYT-1.1.0.apk](releases/ProjectYT-1.1.0.apk) | 33,601 bytes | [v1.1.0](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.1.0) |
+
+Promo video: [ProjectYT-Promo-1080p.mp4](releases/ProjectYT-Promo-1080p.mp4) (25,628,427 bytes) and [poster](releases/ProjectYT-Promo-poster.jpg). The same files are attached to the [v1.2.0 release](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.2.0).
 
 Check a download from the `releases/` folder with `sha256sum -c SHA256SUMS.txt`.
 
