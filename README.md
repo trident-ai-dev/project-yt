@@ -1,5 +1,9 @@
 # Project YT
 
+[![Latest release](https://img.shields.io/github/v/release/trident-ai-dev/project-yt?label=release)](https://github.com/trident-ai-dev/project-yt/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform: Android / Termux](https://img.shields.io/badge/platform-Android%20%2F%20Termux-3ddc84.svg)](TERMUX_SETUP.md)
+
 **An Android/Termux-first AI-assisted video production system.** Convert narration audio into edited videos with a local browser interface, cloud transcription and planning providers, configurable media sources, deterministic production stages, and phone-side rendering.
 
 Project YT runs its server and video rendering on the phone. It is not an offline AI model: generation requires the cloud/API services you configure.
@@ -16,7 +20,9 @@ Project YT runs its server and video rendering on the phone. It is not an offlin
 
 ## Android app (APK)
 
-Download [ProjectYT-1.2.0.apk](releases/ProjectYT-1.2.0.apk) and install it on your Android phone.
+Download **[ProjectYT-1.2.0.apk](releases/ProjectYT-1.2.0.apk)** (41,874 bytes) and install it on your Android phone. You can also use the [GitHub release page](https://github.com/trident-ai-dev/project-yt/releases/latest) or download the latest source ZIP.
+
+APK SHA-256: `dfd40b397dbc0a9d4fc58fb65ac167967ec73dc7483e7599110954fd086d502e`. All versions and checksums: [releases/README.md](releases/README.md) and [releases/SHA256SUMS.txt](releases/SHA256SUMS.txt). Release history: [CHANGELOG.md](CHANGELOG.md).
 
 The app opens the full Project YT studio in a native WebView with a phone file picker, back-button navigation, a loading bar, auto-reconnect when the local server is off, and video downloads saved to the phone Downloads folder. The setup screen starts Project YT in Termux with one tap, copies the Termux setup commands, and offers the phone browser as a fallback. The video engine still runs on the phone, so the app needs a one-time Termux setup. After setup, the app opens straight into the studio.
 
@@ -84,10 +90,16 @@ Final videos are copied to `~/storage/downloads/` on Termux after storage access
 - `app/`: configuration, provider adapters, transcription, source registry, ranking, validation, shared pipeline helpers.
 - `ytv2/`: production orchestration, global plan, media acquisition, audio direction, render pipeline, and API routes.
 - `server/`: server compatibility entry point and bundled browser UI.
+- `android/`: Android WebView shell source, manifest, resources and APK build steps.
+- `assets/`: bundled caption font, PWA icons, service worker and smoke-test audio.
+- `releases/`: signed APK files, checksums and release index.
 - `bootstrap/`: first-run dependency setup and environment doctor.
 - `launcher/`: `yt` and `ytkeys` Termux commands.
+- `scripts/`: demo, narration, hardware-audit and fast-test helpers.
+- `tools/`: bug scanner, quality checks, hardware probes and Vulkan/NNAPI helpers.
 - `tests/`: unit and API integration tests with small authored parser fixtures.
-- `docs/`: API, privacy, and architecture references.
+- `docs/`: API-key, privacy and architecture references. Start at [docs/README.md](docs/README.md).
+- `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `TERMUX_SETUP.md`: project guides.
 
 ## Development and tests
 
@@ -97,7 +109,21 @@ python -m pip install pytest
 PROJECT_YT_HOME=/tmp/project-yt-test python -m pytest tests/unit -q
 ```
 
-Architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). All docs: [docs/README.md](docs/README.md).
+
+## Release files and checksums
+
+| Version | APK | Size | GitHub release |
+| --- | --- | ---: | --- |
+| 1.2.0 (latest) | [ProjectYT-1.2.0.apk](releases/ProjectYT-1.2.0.apk) | 41,874 bytes | [v1.2.0](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.2.0) |
+| 1.1.1 | [ProjectYT-1.1.1.apk](releases/ProjectYT-1.1.1.apk) | 33,682 bytes | [v1.1.1](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.1.1) |
+| 1.1.0 | [ProjectYT-1.1.0.apk](releases/ProjectYT-1.1.0.apk) | 33,601 bytes | [v1.1.0](https://github.com/trident-ai-dev/project-yt/releases/tag/v1.1.0) |
+
+Check a download from the `releases/` folder with `sha256sum -c SHA256SUMS.txt`.
+
+The APK signing key is private and stays out of git. Do not upload `android/yt-release.jks` or its password.
+
+The GitHub release page for each version carries the same APK plus checksum file. Use the latest version.
 
 ## Notes
 

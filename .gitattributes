@@ -1,0 +1,13 @@
+# Normalize text files and mark binary assets so Git never converts them.
+* text=auto eol=lf
+
+*.apk binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ttf binary
+*.mp3 binary
+*.wav binary
+*.mp4 binary
+*.jar binary

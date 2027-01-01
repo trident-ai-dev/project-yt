@@ -2,6 +2,8 @@
 
 `android/` contains a small native WebView shell for the Project YT local studio.
 
+Download the current signed APK from [releases/README.md](../releases/README.md) or the [latest GitHub release](https://github.com/trident-ai-dev/project-yt/releases/latest). Build outputs and the private signing key are not committed.
+
 - `MainActivity.java`: checks `http://127.0.0.1:8642/api/health`, opens the studio, or shows a setup screen. Cleartext HTTP is allowed only for loopback (`res/xml/network_security_config.xml`).
 - The setup screen reconnects by itself, offers a Termux start button, copies setup commands and opens the studio in the phone browser as a fallback.
 - Android 15 edge-to-edge: the app pads for status bar, cutout and keyboard insets.
@@ -32,4 +34,4 @@ $BT/zipalign -f 4 android/build/app-unsigned.apk android/build/app-aligned.apk
 $BT/apksigner sign --ks android/yt-release.jks --out android/build/ProjectYT-1.2.0.apk android/build/app-aligned.apk
 ```
 
-The signing key `android/yt-release.jks` is private and is ignored by git. Keep it safe to publish updates that install over the old app.
+The signing key `android/yt-release.jks` is private and is ignored by git. Keep it safe to publish updates that install over the old app. Never upload the key or its password to GitHub.
