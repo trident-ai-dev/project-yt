@@ -3,7 +3,7 @@
 fastapi>=0.110
 uvicorn>=0.29
 python-multipart>=0.0.9
-requests>=2.31
+requests>=2.34.2
 
 # TERMUX/ANDROID NOTE: pydantic v2's compiled core (pydantic-core) has no
 # bionic-compatible wheel, and fastapi>=0.126.0 requires pydantic>=2.7 —
