@@ -2,7 +2,7 @@
 # Core server stack (installed from PyPI):
 fastapi>=0.110
 uvicorn>=0.29
-python-multipart>=0.0.9
+python-multipart>=0.0.37
 requests>=2.31
 
 # TERMUX/ANDROID NOTE: pydantic v2's compiled core (pydantic-core) has no
