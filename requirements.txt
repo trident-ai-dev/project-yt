@@ -1,6 +1,6 @@
 # Project YT runtime requirements
 # Core server stack (installed from PyPI):
-fastapi>=0.110
+fastapi>=0.170.2
 uvicorn>=0.29
 python-multipart>=0.0.9
 requests>=2.31
