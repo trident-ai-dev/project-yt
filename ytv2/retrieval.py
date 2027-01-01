@@ -202,10 +202,16 @@ def _get_cached(query: str, kind: str) -> list[dict] | None:
         for row in rows:
             item = dict(row)
             if not item.get("url"):
-                item["url"] = item.get("direct_url") or item.get("page_url") or ""
-            if not item.get("direct_url") and item.get("url"):
+                # A page URL is HTML, never a direct media download. Keep it
+                # in page_url only so the downloader can resolve it properly.
+                if item.get("direct_url"):
+                    item["url"] = item["direct_url"]
+                elif item.get("page_url"):
+                    item["url"] = item["page_url"]
+                    item["direct_url"] = ""
+            if not item.get("direct_url") and item.get("url") and not item.get("page_url"):
                 item["direct_url"] = item["url"]
-            if not item.get("page_url") and item.get("url"):
+            if not item.get("page_url") and item.get("url") and item.get("direct_url") == item.get("url"):
                 item["page_url"] = item["url"]
             repaired.append(item)
         return repaired
@@ -962,7 +968,10 @@ def _drop_near_title_duplicates(rows: list[dict]) -> list[dict]:
             pdur = float(prior.get("duration") or 0)
             ps = str(prior.get("source") or "")
             if title and ptitle and SequenceMatcher(None, title, ptitle).ratio() >= 0.94:
-                if src == ps or abs(dur - pdur) <= 1.5:
+                # Missing durations (0) must not make two different-source
+                # clips look like the same asset.
+                same_duration = dur > 0 and pdur > 0 and abs(dur - pdur) <= 1.5
+                if src == ps or same_duration:
                     duplicate = True
                     break
         if not duplicate:

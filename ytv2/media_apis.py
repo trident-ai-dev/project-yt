@@ -658,7 +658,10 @@ def _provider_query(provider: str, kind: str, query: str, limit: int) -> list[di
                 rows = _freesound(query, kind, limit)
             else:
                 rows = []
-            _cache_put(provider, kind, query, rows)
+            # Never cache an empty or failed result: a transient timeout or
+            # quota error used to poison the provider cache for hours.
+            if rows:
+                _cache_put(provider, kind, query, rows)
             try:
                 from . import retrieval_learning
                 retrieval_learning.record(
@@ -694,7 +697,7 @@ def _provider_query(provider: str, kind: str, query: str, limit: int) -> list[di
 def search(query: str, kind: str, limit: int = 12,
            timeout_s: float = 8.0) -> list[dict]:
     """Fetch independent providers concurrently under one strict wall-clock budget."""
-    kind = "ambience" if kind == "ambience" else str(kind)
+    kind = "sfx" if str(kind).lower() == "ambience" else str(kind).lower()
     if kind not in ("video", "sfx", "music"):
         return []
     q = re.sub(r"\s+", " ", str(query or "")).strip()[:160]

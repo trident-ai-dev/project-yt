@@ -14,6 +14,16 @@ Project YT runs its server and video rendering on the phone. It is not an offlin
 - Render, validate, resume, and export the finished video.
 - Track project stages, logs, API health, and downloads from the local web UI.
 
+## Android app (APK)
+
+Download [ProjectYT-1.1.0.apk](releases/ProjectYT-1.1.0.apk) and install it on your Android phone.
+
+The app opens the full Project YT studio in a native WebView with a phone file picker, back-button navigation and MP4 download to your Downloads folder. The video engine still runs on the phone, so the app needs a one-time Termux setup (the app has a setup screen and a button to start the server). After setup, the app opens straight into the studio.
+
+The local UI is also installable as a PWA from Chrome (manifest, icons and offline shell cache are included).
+
+To build the APK from source, see [android/README.md](android/README.md).
+
 ## Quick install — Android Termux
 
 Install current 64-bit Termux from F-Droid, then run:

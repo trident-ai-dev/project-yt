@@ -3971,9 +3971,12 @@ def _preflight_render_sources(clips: list[dict], frame_counts: list[int],
 
 def _render_graph_phases(primary_graph: str, recovery_graph: str,
                          fast_scene_cuts: bool, group_count: int) -> list[tuple[str, str]]:
-    """Avoid a duplicate full encode when hard-cut primary/recovery graphs are equivalent."""
+    """Avoid a duplicate full encode when primary/recovery graphs are equivalent."""
     phases = [("primary", primary_graph)]
-    if not fast_scene_cuts and group_count > 1:
+    # A duration/frame-budget rejection must always have a deterministic
+    # recovery pass, including single-clip and hard-cut timelines. Only skip
+    # the retry when the graphs are truly identical.
+    if recovery_graph and recovery_graph.strip() != primary_graph.strip():
         phases.append(("concat-recovery", recovery_graph))
     return phases
 

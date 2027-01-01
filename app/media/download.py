@@ -278,8 +278,11 @@ def reap_unreferenced_media_cache() -> tuple[int, int]:
         key = media.name
         try:
             st = media.stat()
-            if key in leased or st.st_nlink > 1:
+            if key in leased:
                 continue
+            # Removing an UNLEASED cache link is safe even when a live work
+            # file hardlinks the same inode: that work file keeps its bytes.
+            # Keeping the cache link forever leaked every released clip.
             size = st.st_size
             media.unlink()
             removed += 1

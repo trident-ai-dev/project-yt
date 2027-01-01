@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <title>Project YT — AI Video Studio</title>
 <style>
 :root{
@@ -32,9 +39,16 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
   background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
 ::placeholder{color:var(--tx3)}
 
+/* Android WebView: 16px inputs stop focus-zoom jumps; larger touch targets. */
+@media(max-width:640px){
+  input,select,textarea{font-size:16px}
+  .mini-btn,.btn.sm{min-height:40px}
+  .nav button{min-height:52px}
+}
+
 /* ---------- layout ---------- */
-#app{max-width:1120px;margin:0 auto;padding:0 16px calc(84px + env(safe-area-inset-bottom))}
-.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:12px 2px;
+#app{max-width:1120px;margin:0 auto;padding:0 max(16px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 2px 12px;
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);background:linear-gradient(var(--bg) 60%,transparent)}
 .logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;
   box-shadow:0 6px 18px -4px rgba(124,92,255,.55)}
@@ -300,7 +314,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .nav button.on svg{filter:drop-shadow(0 0 6px rgba(124,92,255,.8))}
 
 /* ---------- toast ---------- */
-#toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100;display:flex;
+#toasts{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:100;display:flex;
   flex-direction:column;gap:8px;width:min(92vw,420px)}
 .toast{padding:11px 16px;border-radius:13px;background:#12192b;border:1px solid var(--line2);
   box-shadow:var(--shadow);font-size:13px;animation:up .25s ease}
@@ -755,6 +769,8 @@ function toast(msg, kind='ok'){
 function route(){
   const h = location.hash || '#/';
   const parts = h.slice(2).split('/');
+  const inProject = parts[0]==='project' && parts[1];
+  if(!inProject && sse){ sse.close(); sse=null; }
   $$('.view').forEach(v=>v.classList.remove('active'));
   $$('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.nav===parts[0] || (parts[0]==='project'&&b.dataset.nav==='projects')));
   if(parts[0]==='' || parts[0]==='dash'){ $('#view-dash').classList.add('active'); refreshProjects(); }
@@ -942,6 +958,7 @@ async function generate(){
   try{
     const proj = await api('/api/projects', {method:'POST', body:fd});
     toast(`Project ${proj.id} created — pipeline started`, 'ok');
+    selectedFile=null; $('#fileInput').value=''; $('#fileBar').style.display='none';
     location.hash = '#/project/'+proj.id;
   }catch(e){ toast(e.message, 'err'); }
   finally{ btn.disabled = !selectedFile; $('#genSpinner').style.display='none'; $('#genLabel').textContent='Generate video'; }
@@ -1510,8 +1527,12 @@ function humanize(ev){
 async function loadLogs(){
   try{
     const data = await get(`/api/projects/${curProject}/logs?lines=300`);
-    $('#pdLogs').textContent = (data.lines||[]).join('\n') || 'No log lines yet.';
-    const el=$('#pdLogs'); el.scrollTop = el.scrollHeight;
+    const el=$('#pdLogs');
+    const next = (data.lines||[]).join('\n') || 'No log lines yet.';
+    if(next === el.textContent) return;
+    const follow = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    el.textContent = next;
+    if(follow) el.scrollTop = el.scrollHeight;
   }catch(e){ $('#pdLogs').textContent = 'Logs unavailable'; }
 }
 
@@ -1774,7 +1795,10 @@ $$('.nav button').forEach(b=>b.addEventListener('click', ()=>{
   loadSourceChoices();
   refreshResources();
   scheduleResources();
-  setInterval(()=>{ if(curProject && location.hash.startsWith('#/project/')) loadLogs(); }, 8000);
+  setInterval(()=>{ if(curProject && location.hash.startsWith('#/project/') && !document.hidden) loadLogs(); }, 8000);
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  }
 })();
 </script>
 

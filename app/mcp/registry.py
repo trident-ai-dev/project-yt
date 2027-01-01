@@ -401,12 +401,24 @@ def parallel_search(category: str, queries: list[str], opts: dict | None = None,
 
 
 def _merged_keywords(queries: list[str], limit: int = 8) -> str:
+    """Keep complete query phrases (Unicode-safe, order-preserving).
+
+    Tokenising and keeping only the first 8 ASCII words destroyed quoted
+    phrases and turned non-Latin queries into an empty string. Searches take
+    the phrases directly, bounded by count and length.
+    """
     import re
-    words: list[str] = []
-    for q in queries:
-        for token in re.split(r"[^a-zA-Z0-9]+", q.lower()):
-            if len(token) > 2 and token not in words:
-                words.append(token)
-        if len(words) >= limit:
+    phrases: list[str] = []
+    seen: set[str] = set()
+    for q in queries or []:
+        text = re.sub(r"\s+", " ", str(q or "")).strip()
+        if not text:
+            continue
+        key = text.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        phrases.append(text)
+        if len(phrases) >= max(1, int(limit)):
             break
-    return " ".join(words[:limit])
+    return " ".join(phrases)[:240]

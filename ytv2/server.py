@@ -206,8 +206,12 @@ async def resources():
         rss=int(Path("/proc/self/statm").read_text().split()[1])*os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, IndexError) as exc:
         logging.getLogger("ytv2.server").debug("RSS unavailable: %s", exc)
+    try:
+        project_bytes = int(storage.usage_report().get("permanent_total") or 0)
+    except Exception:
+        project_bytes = 0
     return {"ram":{"project_yt_mb":round(rss/1048576,1)},
-            "storage":{"project_yt_bytes":0,"disk_free_bytes":st.f_bavail*st.f_frsize}}
+            "storage":{"project_yt_bytes":project_bytes,"disk_free_bytes":st.f_bavail*st.f_frsize}}
 
 @app.get("/api/doctor")
 async def doctor():
@@ -1239,6 +1243,8 @@ async def upsert_provider(payload:dict):
     if ptype not in PROVIDER_TYPES:
         raise HTTPException(400, f"unsupported provider type: {ptype}")
     pid=str(payload.get("id") or "p-"+uuid.uuid4().hex[:12])
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", pid):
+        raise HTTPException(400, "provider id must use letters, digits, '_' or '-' (max 64)")
     old=next((x for x in rows if x.get("id")==pid),None)
     row=dict(old or {})
     for key in ("id","name","type","base_url","priority","enabled","default_model","models"):
@@ -1433,6 +1439,76 @@ async def check_media_source_health():
 async def media_api_registry():
     return media_apis.snapshot()
 
+@app.get("/api/media/search")
+async def media_api_search(q: str, kind: str = "video", limit: int = 10):
+    """Manual diagnostic search using only the configured direct media APIs."""
+    query = str(q or "").strip()
+    if not query:
+        raise HTTPException(400, "q is required")
+    if len(query) > 240:
+        raise HTTPException(400, "query is too long (maximum 240 characters)")
+    kind = str(kind or "").strip().lower()
+    if kind == "ambience":
+        kind = "sfx"
+    if kind not in ("video", "sfx", "music"):
+        raise HTTPException(400, "kind must be video, sfx, or music")
+    try:
+        effective_limit = max(1, min(int(limit), 12))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "limit must be an integer")
+    started = time.monotonic()
+    hits = await asyncio.to_thread(media.search, query, kind, effective_limit)
+    return {
+        "query": query,
+        "kind": kind,
+        "limit": effective_limit,
+        "elapsed_ms": round((time.monotonic() - started) * 1000),
+        "count": len(hits),
+        "hits": hits,
+        "engine": "direct_media_apis",
+    }
+
+
+_ASSET_DIR = Path(__file__).resolve().parents[1] / "assets"
+
+
+@app.get("/manifest.webmanifest")
+async def web_manifest():
+    return {
+        "name": "Project YT — AI Video Studio",
+        "short_name": "Project YT",
+        "description": "Turn narration into edited videos on your phone.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "orientation": "any",
+        "background_color": "#070a12",
+        "theme_color": "#070a12",
+        "icons": [
+            {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+        ],
+    }
+
+
+@app.get("/sw.js")
+async def service_worker():
+    sw = _ASSET_DIR / "sw.js"
+    if not sw.exists():
+        raise HTTPException(404, "service worker not found")
+    return FileResponse(sw, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/icon-192.png")
+async def icon_192():
+    return FileResponse(_ASSET_DIR / "icons" / "icon-192.png", media_type="image/png")
+
+
+@app.get("/icon-512.png")
+async def icon_512():
+    return FileResponse(_ASSET_DIR / "icons" / "icon-512.png", media_type="image/png")
+
+
 def run_server():
     """Start the local Project YT HTTP server and recover stale projects."""
     config.PROJECTS.mkdir(parents=True, exist_ok=True)
@@ -1445,6 +1521,8 @@ def run_server():
     port = int(os.environ.get(
         "PROJECT_YT_PORT", config.load().get("server", {}).get("port", 8642)
     ))
+    app.state.host = host
+    app.state.port = port
     import uvicorn
     server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning"))
     app.state.uvicorn_server = server
@@ -1457,48 +1535,3 @@ def run_server():
 
 if __name__ == "__main__":
     run_server()
-
-def run_server():
-    config.PROJECTS.mkdir(parents=True, exist_ok=True)
-    config.UPLOADS.mkdir(parents=True, exist_ok=True)
-    config.OUTPUTS.mkdir(parents=True, exist_ok=True)
-    stale = pipeline.recover_stale_projects()
-    if stale:
-        logging.getLogger("ytv2.server").info("recovered %d stale project(s)", len(stale))
-    host = os.environ.get("PROJECT_YT_HOST", "127.0.0.1")
-    port = int(os.environ.get(
-        "PROJECT_YT_PORT", config.load().get("server", {}).get("port", 8642)
-    ))
-    import uvicorn
-    server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning"))
-    app.state.uvicorn_server = server
-    try:
-        server.run()
-    finally:
-        if getattr(app.state, "uvicorn_server", None) is server:
-            app.state.uvicorn_server = None
-
-
-if __name__ == "__main__":
-    run_server()
-
-
-@app.get("/api/media/search")
-async def media_api_search(q: str, kind: str = "video", limit: int = 10):
-    """Manual diagnostic search using only the configured direct media APIs."""
-    if not str(q or "").strip():
-        raise HTTPException(400, "q is required")
-    if kind not in ("video", "sfx", "music"):
-        raise HTTPException(400, "kind must be video, sfx, or music")
-    effective_limit = max(1, min(int(limit), 12))
-    started = time.monotonic()
-    hits = await asyncio.to_thread(media.search, q, kind, effective_limit)
-    return {
-        "query": q,
-        "kind": kind,
-        "limit": effective_limit,
-        "elapsed_ms": round((time.monotonic() - started) * 1000),
-        "count": len(hits),
-        "hits": hits,
-        "engine": "direct_media_apis",
-    }

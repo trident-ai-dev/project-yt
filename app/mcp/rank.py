@@ -99,11 +99,13 @@ def _stem(word: str) -> str:
     return w
 
 
-_VARIANT_TO_CANON: dict[str, str] = {}
+_VARIANT_TO_CANON: dict[str, set[str]] = {}
 _CANON_TO_STEMS: dict[str, set[str]] = {}
 for _canon, _variants in _SYNONYM_GROUPS:
     for _v in _variants:
-        _VARIANT_TO_CANON[_stem(_v)] = _canon
+        # A word can belong to several groups ("dark" = night + tense).
+        # A single-valued map made later groups overwrite earlier ones.
+        _VARIANT_TO_CANON.setdefault(_stem(_v), set()).add(_canon)
     _CANON_TO_STEMS[_canon] = {_stem(_v) for _v in _variants}
 
 # A narration bed must not compete with the voice. Tags that say "this has
@@ -143,8 +145,7 @@ def _expand(term: str) -> set[str]:
     """The stemmed forms of `term` plus its synonyms."""
     t = _stem(term.lower())
     out = {t}
-    canon = _VARIANT_TO_CANON.get(t)
-    if canon:
+    for canon in _VARIANT_TO_CANON.get(t, set()):
         out |= _CANON_TO_STEMS.get(canon, set())
     return out
 
@@ -295,19 +296,23 @@ def score_candidate(candidate: dict, scene: dict, used_sources: set[str] | None 
     for token in intent.split():
         if intent_hits >= 3:
             break
-        if len(token) > 3 and token in text:
+        if len(token) > 3 and any(_kw_match(form, text) for form in _expand(token)):
             intent_hits += 1
             reasons.append(f"intent token '{token}'")
     score += 4.0 * intent_hits
 
     # ---- style — up to 6
     style = str(scene.get("style") or "").lower()
-    if style and len(style) > 2 and style in text:
+    if style and len(style) > 2 and any(_kw_match(form, text) for form in _expand(style)):
         score += W_STYLE
         reasons.append(f"style '{style}'")
 
     # ---- duration fit — up to 16 (13 fit + 3 headroom)
     dur = candidate.get("duration")
+    try:
+        dur = float(dur) if dur not in (None, "") else None
+    except (TypeError, ValueError):
+        dur = None
     if dur:
         lo = float(scene.get("min_duration") or 3)
         hi = float(scene.get("max_duration") or 20)
@@ -380,8 +385,11 @@ def score_candidate(candidate: dict, scene: dict, used_sources: set[str] | None 
     if is_audio:
         pts = 0.0
         sr = candidate.get("sample_rate") or (candidate.get("extra") or {}).get("sample_rate")
+        try:
+            sr = int(sr) if sr not in (None, "") else 0
+        except (TypeError, ValueError):
+            sr = 0
         if sr:
-            sr = int(sr)
             if sr >= 44100:
                 pts += 6.0
             elif sr >= 32000:
@@ -393,10 +401,13 @@ def score_candidate(candidate: dict, scene: dict, used_sources: set[str] | None 
             unverified.append("sample_rate")
         size, adur = candidate.get("file_size"), candidate.get("duration")
         kbps = candidate.get("bitrate_kbps")
-        if kbps is None and size and adur and float(adur) > 0:
-            kbps = float(size) * 8.0 / (float(adur) * 1000.0)
+        try:
+            if kbps is None and size and adur and float(adur) > 0:
+                kbps = float(size) * 8.0 / (float(adur) * 1000.0)
+            kbps = float(kbps) if kbps is not None else None
+        except (TypeError, ValueError):
+            kbps = None
         if kbps is not None:
-            kbps = float(kbps)
             if kbps >= 192:
                 pts += 6.0
             elif kbps >= 128:
@@ -412,17 +423,23 @@ def score_candidate(candidate: dict, scene: dict, used_sources: set[str] | None 
         score += pts
     else:
         pts = 0.0
-        w = candidate.get("width") or 0
-        if w >= 1920:
+        try:
+            w = int(candidate.get("width") or 0)
+            h = int(candidate.get("height") or 0)
+        except (TypeError, ValueError):
+            w = h = 0
+        # Orientation-aware: a 1080x1920 vertical clip is full HD too.
+        long_edge = max(w, h)
+        if long_edge >= 1920:
             pts += 7.0
-        elif w >= 1280:
+        elif long_edge >= 1280:
             pts += 5.0
             reasons.append("HD")
-        elif w >= 640:
+        elif long_edge >= 640:
             pts += 2.0
             reasons.append("SD")
-        elif w:
-            reasons.append(f"low resolution {w}px")
+        elif long_edge:
+            reasons.append(f"low resolution {long_edge}px")
         else:
             unverified.append("width")
         b = _bpf(candidate)

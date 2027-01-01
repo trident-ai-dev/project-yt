@@ -932,12 +932,13 @@ def decode_test(path: str, sample_seconds: float | None = None) -> bool:
             remaining = max(0.05, duration - start)
             window = min(seconds, remaining)
             run_ffmpeg([
+                *video_decoder_args(path),
                 "-ss", f"{start:.3f}", "-i", _safe_path(path),
                 "-t", f"{window:.3f}", "-map", "0:v:0",
                 "-an", "-f", "null", "-",
             ], timeout=120)
         return True
-    except RuntimeError:
+    except (RuntimeError, OSError, subprocess.SubprocessError):
         return False
 
 
@@ -1183,9 +1184,14 @@ def concat_video(inputs: list[str], out_path: str, copy: bool = True) -> None:
 def _tmp_concat_list(inputs: list[str]):
     """Context manager producing a concat list file."""
     import tempfile
-    tmp = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+    tmp = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
+                                      encoding="utf-8")
     for inp in inputs:
-        tmp.write(f"file '{Path(inp).resolve()}'\n")
+        # FFmpeg concat syntax: close the quote, emit an escaped quote, then
+        # reopen. Paths with an apostrophe otherwise corrupt the whole list.
+        raw = Path(inp).resolve().as_posix()
+        escaped = raw.replace("'", "'\\''")
+        tmp.write(f"file '{escaped}'\n")
     tmp.close()
 
     class _Ctx:

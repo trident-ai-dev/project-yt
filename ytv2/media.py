@@ -2926,7 +2926,8 @@ def _download_composite_video(c: dict, out: Path, target: float,
         for index in range(len(segment_paths)):
             label = f"v{index}"
             graph.append(
-                f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"[{index}:v]setpts=PTS-STARTPTS,scale={width}:{height}:"
+                f"force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop={width}:{height},setsar=1,fps=24,format=yuv420p,"
                 f"trim=duration={segment_targets[index]:.6f},setpts=PTS-STARTPTS[{label}]"
             )

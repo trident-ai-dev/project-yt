@@ -327,7 +327,7 @@ def acquire_footage_candidate(proj: dict, scene: dict, opts: dict | None = None,
             # same clip was re-picked: a real 4-minute run put 28 scenes on
             # only 20 distinct clips, one of them four times, and the viewer
             # sees the same shot repeat.
-            used = used_sources if isinstance(used_sources, (set, frozenset)) else set()
+            used = used_sources if used_sources is not None else set()
             fresh = [c for c in kept
                      if str(c.get("candidate_id") or "") not in used]
             if fresh:

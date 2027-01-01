@@ -40,6 +40,9 @@ X_TO_XFADE = {"cut": "fade", "crossfade": "fade", "fade": "fade",
               "fade_black": "fadeblack", "none": "fade"}
 
 FONT_CANDIDATES = [
+    # Bundled font: guaranteed on Android and on minimal Linux hosts where
+    # system font packages are absent (captions were silently skipped).
+    str(Path(__file__).resolve().parents[2] / "assets" / "fonts" / "DejaVuSans-Bold.ttf"),
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
@@ -698,6 +701,10 @@ def _drawtext(text: str, font: str, fontsize: int, color: str, alpha: str,
     """
     import os
     import tempfile
+    if not font:
+        font = find_font() or ""
+    if not font:
+        raise RuntimeError("caption/title font unavailable; install a TTF font")
     fd, path = tempfile.mkstemp(prefix="yt-cap-", suffix=".txt",
                                 dir=text_dir or None)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -714,6 +721,27 @@ def _drawtext(text: str, font: str, fontsize: int, color: str, alpha: str,
 
 _LIBASS_OK: bool | None = None
 _FONT_FAMILY_CACHE: dict[str, str] = {}
+
+
+_DRAWTEXT_OK: bool | None = None
+
+
+def drawtext_available() -> bool:
+    """True when the ffmpeg build includes the freetype drawtext filter.
+
+    Minimal static builds (and some Android builds) ship libass without
+    drawtext. Probing once lets the renderer use ASS captions and skip
+    drawtext overlays instead of failing the whole filtergraph.
+    """
+    global _DRAWTEXT_OK
+    if _DRAWTEXT_OK is None:
+        try:
+            res = subprocess.run([ffmpeg.FFMPEG, "-hide_banner", "-filters"],
+                                 capture_output=True, text=True, timeout=60)
+            _DRAWTEXT_OK = res.returncode == 0 and " drawtext " in (res.stdout or "")
+        except Exception:                                     # noqa: BLE001
+            _DRAWTEXT_OK = False
+    return _DRAWTEXT_OK
 
 
 def libass_available() -> bool:
@@ -936,6 +964,9 @@ def _caption_filters(proj: dict, chunk: dict, font: str,
             return [_ass_filter_arg(ass_path, fontdir)]
 
     # ---- drawtext fallback (no libass, or nothing resolved) ----------------
+    if not drawtext_available():
+        logger.warning("ffmpeg has neither usable libass captions nor drawtext; captions skipped")
+        return []
     tr = proj.get("transcript") or {}
     segments = tr.get("segments") or []
     start_s = float(chunk.get("start_s") if chunk.get("start_s") is not None
@@ -975,6 +1006,8 @@ def _overlay_filters(proj: dict, chunk: dict, font: str,
                      chunk_duration: float,
                      text_dir: str | None = None) -> list[str]:
     filters = []
+    if not drawtext_available():
+        return filters
     q = quality_config()
     if is_first and q.get("title_overlay", True):
         bp = proj.get("blueprint") or {}
