@@ -1,0 +1,54 @@
+name: Feature request
+description: Suggest an improvement for Project YT.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing an idea. Explain the user problem first, then the solution you want.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What are you trying to do, and what blocks you today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you want Project YT to help.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Android app
+        - Termux setup or launcher
+        - Local web studio
+        - Planning or transcription
+        - Media search and download
+        - Render or export
+        - Documentation or release
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched existing issues for a similar request.
+          required: true
+        - label: I did not include API keys, tokens or private media.
+          required: true

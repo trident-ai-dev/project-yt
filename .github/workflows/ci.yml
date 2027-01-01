@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-check:
+    name: Python syntax and focused tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest
+
+      - name: Compile Python sources
+        run: python -m compileall -q app ytv2 server bootstrap
+
+      - name: Run focused tests
+        env:
+          PROJECT_YT_HOME: /tmp/project-yt-ci
+        run: |
+          python -m pytest \
+            tests/unit/test_audit_hardening_regressions.py \
+            tests/unit/test_ytv2_retrieval.py \
+            tests/integration/test_api.py \
+            -q --tb=short

@@ -1,0 +1,69 @@
+name: Bug report
+description: Report something that does not work as expected.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping Project YT.
+        Do not paste API keys, tokens, cookies, passwords, private keys or personal media.
+  - type: input
+    id: version
+    attributes:
+      label: Project YT version
+      description: Output of `yt version` or the APK version.
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: "Pixel 8, Android 15, Termux from F-Droid"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Android app
+        - Termux setup or launcher
+        - Local web studio
+        - Planning or transcription
+        - Media search and download
+        - Render or export
+        - Documentation or release
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Tell us what you did, step by step.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Paste only sanitized logs. Replace secrets with `<redacted>`.
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Diagnostics
+      description: Paste safe output of `yt version`, `yt status` and `yt doctor`.
+      render: shell
+    validations:
+      required: false

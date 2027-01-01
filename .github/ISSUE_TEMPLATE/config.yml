@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup help and FAQ
+    url: https://github.com/trident-ai-dev/project-yt/blob/main/SUPPORT.md
+    about: Read the support guide and FAQ before opening an issue.
+  - name: Report a security problem privately
+    url: https://github.com/trident-ai-dev/project-yt/security/advisories/new
+    about: Do not post vulnerabilities or secrets in a public issue.

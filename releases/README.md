@@ -20,6 +20,16 @@ Notes: [CHANGELOG.md](../CHANGELOG.md)
 
 Use the latest version. Older files stay here for rollback.
 
+## Signing certificate
+
+All APKs use the Project YT release certificate:
+
+```text
+SHA-256: 01:AE:94:85:3D:85:F2:D2:16:AC:5C:F8:C4:0F:62:BB:B1:B5:2B:77:7C:4D:A5:DB:74:44:76:CE:86:A1:ED:A5
+```
+
+Check the certificate and hash with [docs/VERIFY_RELEASE.md](../docs/VERIFY_RELEASE.md).
+
 ## Check the download
 
 From this folder:
